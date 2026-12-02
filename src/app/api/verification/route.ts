@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { getDb, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     nidNumber?: string;
   };
 
-  const db = getDb();
+  const db = await ensureDbReady();
 
   if (type === "nid") {
     const cleanNid = (nidNumber || "").replace(/\D/g, "");
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid verification type" }, { status: 400 });
   }
 
+  await persistDb();
   const updated = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
   return NextResponse.json({
     ok: true,

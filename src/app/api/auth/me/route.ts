@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { getDb, getPublicUserById, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, getPublicUserById, mapProfileRow } from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ user: null, profile: null });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const user = getPublicUserById(db, userId);
   if (!user) {
     return NextResponse.json({ user: null, profile: null });

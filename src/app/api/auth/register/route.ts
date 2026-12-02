@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
-import { getDb, getPublicUserById, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, getPublicUserById, mapProfileRow, persistDb } from "@/lib/db";
 
 function computeAge(dob: string): number {
   const birth = new Date(dob);
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
+    const db = await ensureDbReady();
     const existing = db
       .prepare("SELECT id FROM users WHERE LOWER(email) = ? OR phone = ?")
       .get(email, phone);
@@ -122,6 +122,7 @@ export async function POST(request: Request) {
       body.photo_privacy === "protected" ? "protected" : "public"
     );
 
+    await persistDb();
     await setSessionCookie(userId);
 
     const user = getPublicUserById(db, userId);

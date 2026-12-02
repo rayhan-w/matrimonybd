@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { setSessionCookie, verifyPassword } from "@/lib/auth";
-import { getDb, getPublicUserById, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, getPublicUserById, mapProfileRow, persistDb } from "@/lib/db";
 
 export async function POST(request: Request) {
   try {
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
+    const db = await ensureDbReady();
     const userRow = db
       .prepare(
         "SELECT id, password_hash FROM users WHERE LOWER(email) = ? OR phone = ?"
@@ -43,6 +43,7 @@ export async function POST(request: Request) {
     db.prepare("UPDATE profiles SET last_active_at = datetime('now') WHERE user_id = ?").run(
       userRow.id
     );
+    await persistDb();
 
     return NextResponse.json({
       user,

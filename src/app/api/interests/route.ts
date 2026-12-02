@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { enrichProfileForViewer, getDb, mapProfileRow } from "@/lib/db";
+import { enrichProfileForViewer, ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const myProfile = db
     .prepare("SELECT id FROM profiles WHERE user_id = ?")
     .get(userId) as { id: number } | undefined;
@@ -108,7 +108,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "profileId is required" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const target = db
     .prepare("SELECT id, user_id FROM profiles WHERE id = ?")
     .get(profileId) as { id: number; user_id: number } | undefined;
@@ -147,6 +147,7 @@ export async function POST(request: Request) {
     "INSERT INTO interests (sender_user_id, receiver_profile_id, status, note) VALUES (?, ?, 'pending', ?)"
   ).run(userId, profileId, (note || "").trim());
 
+  await persistDb();
   return NextResponse.json({
     status: "pending",
     interests_remaining: Number(user.interests_remaining) - 1,
@@ -168,7 +169,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const myProfile = db
     .prepare("SELECT id FROM profiles WHERE user_id = ?")
     .get(userId) as { id: number } | undefined;
@@ -188,5 +189,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Interest not found" }, { status: 404 });
   }
 
+  await persistDb();
   return NextResponse.json({ ok: true, status });
 }

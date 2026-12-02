@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { enrichProfileForViewer, getDb, mapProfileRow } from "@/lib/db";
+import { enrichProfileForViewer, ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const rows = db
     .prepare(
       `SELECT p.* FROM contact_unlocks c
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "profileId is required" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const target = db
     .prepare("SELECT p.id, p.user_id, u.phone, u.email FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.id = ?")
     .get(profileId) as { id: number; user_id: number; phone: string; email: string } | undefined;
@@ -77,6 +77,7 @@ export async function POST(request: Request) {
     profileId
   );
 
+  await persistDb();
   return NextResponse.json({
     unlocked: true,
     contact_phone: target.phone,

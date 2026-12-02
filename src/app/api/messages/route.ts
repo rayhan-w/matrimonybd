@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { getDb, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
 
 export async function GET(request: Request) {
   const userId = await getSessionUserId();
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const peerUserId = Number(url.searchParams.get("peerUserId") || "0");
-  const db = getDb();
+  const db = await ensureDbReady();
 
   // List unique conversation partners
   const partnerRows = db
@@ -91,11 +91,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Receiver and message body are required" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const res = db
     .prepare("INSERT INTO messages (sender_user_id, receiver_user_id, body) VALUES (?, ?, ?)")
     .run(userId, receiverUserId, text);
 
+  await persistDb();
   const inserted = db
     .prepare("SELECT * FROM messages WHERE id = ?")
     .get(Number(res.lastInsertRowid));

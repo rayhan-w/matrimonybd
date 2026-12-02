@@ -1,24 +1,40 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { get, put } from "@vercel/blob";
 import { hashPassword } from "./auth";
 import type { PackageRecord, ProfileRecord, UserPublic } from "./types";
+
+const BLOB_DB_PATHNAME = "matrimony-db/matrimony.db";
 
 const globalForDb = globalThis as unknown as {
   __matrimonyDb?: DatabaseSync;
   __matrimonyInitialized?: boolean;
+  __lastBlobEtag?: string;
+  __blobSyncPromise?: Promise<DatabaseSync>;
 };
 
-function createDbConnection(): DatabaseSync {
+function getDbFilePath(): string {
   const dataDir = process.env.VERCEL
     ? "/tmp/matrimony-data"
     : path.join(process.cwd(), "data");
   mkdirSync(dataDir, { recursive: true });
-  const dbPath = path.join(dataDir, "matrimony.db");
+  return path.join(dataDir, "matrimony.db");
+}
+
+function openSqliteFile(dbPath: string): DatabaseSync {
   const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode = WAL;");
+  if (process.env.VERCEL) {
+    db.exec("PRAGMA journal_mode = DELETE;");
+  } else {
+    db.exec("PRAGMA journal_mode = WAL;");
+  }
   db.exec("PRAGMA foreign_keys = ON;");
   return db;
+}
+
+function createDbConnection(): DatabaseSync {
+  return openSqliteFile(getDbFilePath());
 }
 
 export function getDb(): DatabaseSync {
@@ -30,6 +46,86 @@ export function getDb(): DatabaseSync {
     globalForDb.__matrimonyInitialized = true;
   }
   return globalForDb.__matrimonyDb;
+}
+
+export async function persistDb(): Promise<void> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN || !globalForDb.__matrimonyDb) {
+    return;
+  }
+  try {
+    globalForDb.__matrimonyDb.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+    const buf = readFileSync(getDbFilePath());
+    const uploaded = await put(BLOB_DB_PATHNAME, buf, {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    });
+    globalForDb.__lastBlobEtag = uploaded.etag;
+  } catch (err) {
+    console.error("Failed to persist SQLite DB to Vercel Blob:", err);
+  }
+}
+
+export async function ensureDbReady(): Promise<DatabaseSync> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return getDb();
+  }
+
+  if (globalForDb.__blobSyncPromise) {
+    return globalForDb.__blobSyncPromise;
+  }
+
+  globalForDb.__blobSyncPromise = (async () => {
+    try {
+      const dbPath = getDbFilePath();
+      const result = await get(BLOB_DB_PATHNAME, {
+        access: "private",
+        useCache: false,
+        ifNoneMatch: globalForDb.__lastBlobEtag,
+      });
+
+      if (result?.statusCode === 304 && globalForDb.__matrimonyDb) {
+        return globalForDb.__matrimonyDb;
+      }
+
+      if (result?.statusCode === 200 && result.stream) {
+        const arrayBuf = await new Response(result.stream).arrayBuffer();
+        const bytes = Buffer.from(arrayBuf);
+        if (bytes.length > 0) {
+          if (globalForDb.__matrimonyDb) {
+            try {
+              globalForDb.__matrimonyDb.close();
+            } catch {}
+            globalForDb.__matrimonyDb = undefined;
+          }
+          for (const suffix of ["-wal", "-shm"]) {
+            if (existsSync(`${dbPath}${suffix}`)) {
+              try {
+                rmSync(`${dbPath}${suffix}`);
+              } catch {}
+            }
+          }
+          writeFileSync(dbPath, bytes);
+          globalForDb.__matrimonyDb = openSqliteFile(dbPath);
+          initSchemaAndSeed(globalForDb.__matrimonyDb);
+          globalForDb.__matrimonyInitialized = true;
+          globalForDb.__lastBlobEtag = result.blob.etag;
+          return globalForDb.__matrimonyDb;
+        }
+      }
+
+      const localDb = getDb();
+      await persistDb();
+      return localDb;
+    } catch (err) {
+      console.error("Vercel Blob DB sync fallback to local /tmp:", err);
+      return getDb();
+    } finally {
+      globalForDb.__blobSyncPromise = undefined;
+    }
+  })();
+
+  return globalForDb.__blobSyncPromise;
 }
 
 function initSchemaAndSeed(db: DatabaseSync) {

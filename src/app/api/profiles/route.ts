@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { enrichProfileForViewer, getDb, mapProfileRow } from "@/lib/db";
+import { enrichProfileForViewer, ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
 import type { SQLInputValue } from "node:sqlite";
 
 export async function GET(request: Request) {
@@ -87,7 +87,7 @@ export async function GET(request: Request) {
       orderSql = "ORDER BY age ASC";
     }
 
-    const db = getDb();
+    const db = await ensureDbReady();
     const viewerUserId = await getSessionUserId();
     const rows = db
       .prepare(`SELECT * FROM profiles ${whereSql} ${orderSql}`)
@@ -112,7 +112,7 @@ export async function PATCH(request: Request) {
     }
 
     const body = (await request.json()) as Record<string, unknown>;
-    const db = getDb();
+    const db = await ensureDbReady();
 
     const existing = db
       .prepare("SELECT * FROM profiles WHERE user_id = ?")
@@ -172,6 +172,7 @@ export async function PATCH(request: Request) {
       db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE user_id = ?`).run(
         ...values
       );
+      await persistDb();
     }
 
     const updated = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { enrichProfileForViewer, getDb, mapProfileRow } from "@/lib/db";
+import { enrichProfileForViewer, ensureDbReady, mapProfileRow } from "@/lib/db";
 
 export async function GET(
   _request: Request,
@@ -8,7 +8,7 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const db = getDb();
+    const db = await ensureDbReady();
     const viewerUserId = await getSessionUserId();
 
     const row = Number.isNaN(Number(id))

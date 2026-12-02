@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { enrichProfileForViewer, getDb, mapProfileRow } from "@/lib/db";
+import { enrichProfileForViewer, ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const rows = db
     .prepare(
       `SELECT p.* FROM shortlists s
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "profileId is required" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const existing = db
     .prepare("SELECT id FROM shortlists WHERE user_id = ? AND profile_id = ?")
     .get(userId, profileId);
@@ -46,12 +46,14 @@ export async function POST(request: Request) {
       userId,
       profileId
     );
+    await persistDb();
     return NextResponse.json({ shortlisted: false });
   } else {
     db.prepare("INSERT INTO shortlists (user_id, profile_id) VALUES (?, ?)").run(
       userId,
       profileId
     );
+    await persistDb();
     return NextResponse.json({ shortlisted: true });
   }
 }

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { getDb, getPublicUserById, mapPackageRow } from "@/lib/db";
+import { ensureDbReady, getPublicUserById, mapPackageRow, persistDb } from "@/lib/db";
 
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "packageId is required" }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await ensureDbReady();
   const pkgRow = db.prepare("SELECT * FROM packages WHERE id = ?").get(packageId);
   if (!pkgRow) {
     return NextResponse.json({ error: "Package not found" }, { status: 404 });
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
      VALUES (?, ?, ?, ?, ?, 'completed')`
   ).run(userId, pkg.id, paymentMethod || "bKash", trxId, pkg.price_bdt);
 
+  await persistDb();
   const user = getPublicUserById(db, userId);
   return NextResponse.json({
     ok: true,
