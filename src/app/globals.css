@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fffbfd;
+  --foreground: #1f1622;
+  --brand-primary: #ff4d8d;
+  --brand-primary-dark: #e63977;
+  --brand-soft: #fff0f6;
+  --brand-border: #f5d8e5;
+  --surface-card: #ffffff;
+  --muted: #6b5b6e;
+  --gold: #d97706;
+  --emerald: #10b981;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand-primary);
+  --color-brand-dark: var(--brand-primary-dark);
+  --color-brand-soft: var(--brand-soft);
+  --font-sans: var(--font-poppins), var(--font-hind), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-poppins), var(--font-hind), system-ui, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-poppins), var(--font-hind), system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Subtle glass and card elevations */
+.card-elevated {
+  background: #ffffff;
+  border: 1px solid #f3e4ec;
+  box-shadow: 0 8px 30px -12px rgba(255, 77, 141, 0.12), 0 2px 8px -2px rgba(31, 22, 34, 0.04);
+}
+
+.hero-gradient {
+  background:
+    radial-gradient(circle at 12% 20%, rgba(255, 77, 141, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 88% 15%, rgba(251, 191, 36, 0.14) 0%, transparent 40%),
+    linear-gradient(180deg, #fff5f9 0%, #fffbfd 100%);
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, #ff4d8d 0%, #f43f5e 100%);
+}
+
+.brand-gradient-hover:hover {
+  background: linear-gradient(135deg, #e63977 0%, #e11d48 100%);
+}

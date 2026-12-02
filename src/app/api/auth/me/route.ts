@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth";
+import { getDb, getPublicUserById, mapProfileRow } from "@/lib/db";
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return NextResponse.json({ user: null, profile: null });
+  }
+
+  const db = getDb();
+  const user = getPublicUserById(db, userId);
+  if (!user) {
+    return NextResponse.json({ user: null, profile: null });
+  }
+
+  const profileRow = db
+    .prepare("SELECT * FROM profiles WHERE user_id = ?")
+    .get(userId);
+
+  const verificationRow = db
+    .prepare("SELECT * FROM verifications WHERE user_id = ?")
+    .get(userId);
+
+  return NextResponse.json({
+    user,
+    profile: profileRow ? mapProfileRow(profileRow) : null,
+    verification: verificationRow ?? null,
+  });
+}

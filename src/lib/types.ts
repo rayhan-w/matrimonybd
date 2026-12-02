@@ -1,0 +1,143 @@
+export type Language = "en" | "bn";
+
+export interface PackageRecord {
+  id: number;
+  slug: string;
+  name_en: string;
+  name_bn: string;
+  duration_days: number;
+  price_bdt: number;
+  interests_quota: number;
+  contacts_quota: number;
+  badge_en: string | null;
+  badge_bn: string | null;
+  features_en: string[];
+  features_bn: string[];
+  is_popular: boolean;
+}
+
+export interface UserPublic {
+  id: number;
+  email: string;
+  phone: string;
+  role: string;
+  active_package_id: number | null;
+  package_name_en?: string | null;
+  package_name_bn?: string | null;
+  package_expires_at: string | null;
+  interests_remaining: number;
+  contacts_remaining: number;
+  created_at: string;
+}
+
+export interface ProfileRecord {
+  id: number;
+  user_id: number;
+  biodata_code: string;
+  full_name: string;
+  gender: "Groom" | "Bride";
+  managed_by: "Self" | "Parents" | "Guardian" | "Sibling";
+  date_of_birth: string;
+  age: number;
+  marital_status: "Never Married" | "Divorced" | "Widowed";
+  height: string;
+  religion: string;
+  sect_caste: string;
+  mother_tongue: string;
+  division: string;
+  district: string;
+  current_city: string;
+  hometown: string;
+  education_level: string;
+  education_detail: string;
+  profession: string;
+  company_org: string;
+  monthly_income: string;
+  family_type: string;
+  father_occupation: string;
+  mother_occupation: string;
+  siblings: string;
+  about_me: string;
+  partner_expectations: string;
+  partner_age_min: number;
+  partner_age_max: number;
+  partner_districts: string;
+  avatar_variant: string;
+  photo_url: string | null;
+  photo_privacy: "public" | "protected";
+  phone_verified: boolean;
+  nid_verified: boolean;
+  face_verified: boolean;
+  is_featured: boolean;
+  last_active_at: string;
+  created_at: string;
+  // Computed per viewer when returned by API
+  is_shortlisted?: boolean;
+  interest_status?: "pending" | "accepted" | "declined" | null;
+  contact_unlocked?: boolean;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+}
+
+export interface InterestItem {
+  id: number;
+  sender_user_id: number;
+  receiver_profile_id: number;
+  status: "pending" | "accepted" | "declined";
+  note: string;
+  created_at: string;
+  updated_at: string;
+  profile: ProfileRecord;
+}
+
+export interface MessageItem {
+  id: number;
+  sender_user_id: number;
+  receiver_user_id: number;
+  body: string;
+  created_at: string;
+}
+
+export const BD_DIVISIONS = [
+  "Dhaka",
+  "Chattogram",
+  "Sylhet",
+  "Rajshahi",
+  "Khulna",
+  "Barishal",
+  "Rangpur",
+  "Mymensingh",
+] as const;
+
+export const BD_DISTRICTS = [
+  "Dhaka",
+  "Gazipur",
+  "Narayanganj",
+  "Chattogram",
+  "Cox's Bazar",
+  "Cumilla",
+  "Sylhet",
+  "Moulvibazar",
+  "Rajshahi",
+  "Bogura",
+  "Khulna",
+  "Jashore",
+  "Barishal",
+  "Rangpur",
+  "Dinajpur",
+  "Mymensingh",
+  "Tangail",
+  "Noakhali",
+] as const;
+
+export const RELIGIONS = ["Islam", "Hinduism", "Buddhism", "Christianity"] as const;
+
+export const MARITAL_STATUSES = ["Never Married", "Divorced", "Widowed"] as const;
+
+export const EDUCATION_LEVELS = [
+  "SSC / HSC",
+  "Bachelor's / Honors",
+  "MBBS / Engineering",
+  "Master's / MBA",
+  "PhD / Postdoc",
+] as const;
