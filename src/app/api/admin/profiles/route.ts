@@ -1,0 +1,112 @@
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth";
+import { ensureDbReady, isAdminUser, persistDb } from "@/lib/db";
+import type { SQLInputValue } from "node:sqlite";
+
+export async function PATCH(request: Request) {
+  const userId = await getSessionUserId();
+  const db = await ensureDbReady();
+
+  if (!userId || !isAdminUser(db, userId)) {
+    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  }
+
+  const body = (await request.json()) as {
+    profileId?: number;
+    nid_verified?: boolean;
+    face_verified?: boolean;
+    phone_verified?: boolean;
+    is_featured?: boolean;
+    is_suspended?: boolean;
+    interests_remaining?: number;
+    contacts_remaining?: number;
+  };
+
+  if (!body.profileId) {
+    return NextResponse.json({ error: "profileId is required" }, { status: 400 });
+  }
+
+  const target = db
+    .prepare("SELECT id, user_id FROM profiles WHERE id = ?")
+    .get(body.profileId) as { id: number; user_id: number } | undefined;
+
+  if (!target) {
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  }
+
+  const profileUpdates: string[] = [];
+  const profileVals: SQLInputValue[] = [];
+
+  for (const field of [
+    "nid_verified",
+    "face_verified",
+    "phone_verified",
+    "is_featured",
+    "is_suspended",
+  ] as const) {
+    if (typeof body[field] === "boolean") {
+      profileUpdates.push(`${field} = ?`);
+      profileVals.push(body[field] ? 1 : 0);
+    }
+  }
+
+  if (profileUpdates.length > 0) {
+    profileVals.push(target.id);
+    db.prepare(`UPDATE profiles SET ${profileUpdates.join(", ")} WHERE id = ?`).run(
+      ...profileVals
+    );
+  }
+
+  const userUpdates: string[] = [];
+  const userVals: SQLInputValue[] = [];
+
+  if (typeof body.interests_remaining === "number" && !Number.isNaN(body.interests_remaining)) {
+    userUpdates.push("interests_remaining = ?");
+    userVals.push(Math.max(0, Math.floor(body.interests_remaining)));
+  }
+  if (typeof body.contacts_remaining === "number" && !Number.isNaN(body.contacts_remaining)) {
+    userUpdates.push("contacts_remaining = ?");
+    userVals.push(Math.max(0, Math.floor(body.contacts_remaining)));
+  }
+
+  if (userUpdates.length > 0) {
+    userVals.push(target.user_id);
+    db.prepare(`UPDATE users SET ${userUpdates.join(", ")} WHERE id = ?`).run(...userVals);
+  }
+
+  await persistDb();
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(request: Request) {
+  const userId = await getSessionUserId();
+  const db = await ensureDbReady();
+
+  if (!userId || !isAdminUser(db, userId)) {
+    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  }
+
+  const url = new URL(request.url);
+  const profileId = Number(url.searchParams.get("profileId") || "0");
+  if (!profileId) {
+    return NextResponse.json({ error: "profileId is required" }, { status: 400 });
+  }
+
+  const target = db
+    .prepare(
+      "SELECT p.user_id, u.role FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.id = ?"
+    )
+    .get(profileId) as { user_id: number; role: string } | undefined;
+
+  if (!target) {
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  }
+  if (target.role === "admin") {
+    return NextResponse.json({ error: "Cannot delete admin user" }, { status: 400 });
+  }
+
+  db.prepare("DELETE FROM users WHERE id = ?").run(target.user_id);
+  await persistDb();
+
+  return NextResponse.json({ ok: true });
+}

@@ -24,13 +24,16 @@ export default function AuthPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: idValue, password: passValue }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        user?: { role?: string };
+      };
       if (!res.ok) {
         setError(data.error || "Sign in failed");
         return;
       }
       await refreshSession();
-      router.push("/dashboard");
+      router.push(data.user?.role === "admin" ? "/admin" : "/dashboard");
     } finally {
       setLoading(false);
     }
@@ -140,6 +143,15 @@ export default function AuthPage() {
               {lang === "bn" ? "পাত্রী ডেমো (Nusrat)" : "Demo Bride (Nusrat)"}
             </button>
           </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void performLogin("admin@demo.bd", "admin1234")}
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#1F1622] hover:bg-[#352639] text-xs font-semibold text-white cursor-pointer"
+          >
+            <UserCheck className="w-3.5 h-3.5 text-[#FF4D8D]" />
+            {lang === "bn" ? "অ্যাডমিন প্যানেল ডেমো (Admin)" : "Demo Admin Panel (admin@demo.bd)"}
+          </button>
         </div>
 
         <p className="text-center text-xs text-[#6B5B6E]">

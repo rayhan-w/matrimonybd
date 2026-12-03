@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const featuredOnly = sp.get("featured") === "true";
     const sort = sp.get("sort") || "active";
 
-    const clauses: string[] = [];
+    const clauses: string[] = ["is_suspended = 0"];
     const params: SQLInputValue[] = [];
 
     if (gender && gender !== "Any") {

@@ -69,6 +69,7 @@ export interface ProfileRecord {
   nid_verified: boolean;
   face_verified: boolean;
   is_featured: boolean;
+  is_suspended?: boolean;
   last_active_at: string;
   created_at: string;
   // Computed per viewer when returned by API

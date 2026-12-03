@@ -107,9 +107,12 @@ export async function ensureDbReady(): Promise<DatabaseSync> {
           }
           writeFileSync(dbPath, bytes);
           globalForDb.__matrimonyDb = openSqliteFile(dbPath);
-          initSchemaAndSeed(globalForDb.__matrimonyDb);
+          const migrated = initSchemaAndSeed(globalForDb.__matrimonyDb);
           globalForDb.__matrimonyInitialized = true;
           globalForDb.__lastBlobEtag = result.blob.etag;
+          if (migrated) {
+            await persistDb();
+          }
           return globalForDb.__matrimonyDb;
         }
       }
@@ -128,7 +131,7 @@ export async function ensureDbReady(): Promise<DatabaseSync> {
   return globalForDb.__blobSyncPromise;
 }
 
-function initSchemaAndSeed(db: DatabaseSync) {
+function initSchemaAndSeed(db: DatabaseSync): boolean {
   db.exec(`
     CREATE TABLE IF NOT EXISTS packages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -198,6 +201,7 @@ function initSchemaAndSeed(db: DatabaseSync) {
       nid_verified INTEGER NOT NULL DEFAULT 0,
       face_verified INTEGER NOT NULL DEFAULT 0,
       is_featured INTEGER NOT NULL DEFAULT 0,
+      is_suspended INTEGER NOT NULL DEFAULT 0,
       last_active_at TEXT NOT NULL DEFAULT (datetime('now')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -267,6 +271,30 @@ function initSchemaAndSeed(db: DatabaseSync) {
   if (Number(userCountRow.cnt) === 0) {
     seedUsersAndProfiles(db);
   }
+
+  return ensureAdminAndMigrations(db);
+}
+
+function ensureAdminAndMigrations(db: DatabaseSync): boolean {
+  let changed = false;
+
+  const cols = db.prepare("PRAGMA table_info(profiles)").all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === "is_suspended")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN is_suspended INTEGER NOT NULL DEFAULT 0;");
+    changed = true;
+  }
+
+  const adminRow = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+  if (!adminRow) {
+    const adminHash = hashPassword("admin1234");
+    db.prepare(
+      `INSERT INTO users (email, phone, password_hash, role, interests_remaining, contacts_remaining)
+       VALUES (?, ?, ?, 'admin', 999, 999)`
+    ).run("admin@demo.bd", "+8801700000000", adminHash);
+    changed = true;
+  }
+
+  return changed;
 }
 
 function seedPackages(db: DatabaseSync) {
@@ -1157,6 +1185,7 @@ export function mapProfileRow(row: Record<string, unknown>): ProfileRecord {
     nid_verified: Boolean(row.nid_verified),
     face_verified: Boolean(row.face_verified),
     is_featured: Boolean(row.is_featured),
+    is_suspended: Boolean(row.is_suspended ?? 0),
     last_active_at: String(row.last_active_at),
     created_at: String(row.created_at),
   };
@@ -1268,4 +1297,12 @@ export function enrichProfileForViewer(
     contact_phone,
     contact_email,
   };
+}
+
+export function isAdminUser(db: DatabaseSync, userId: number | null): boolean {
+  if (!userId) return false;
+  const row = db
+    .prepare("SELECT role FROM users WHERE id = ?")
+    .get(userId) as { role: string } | undefined;
+  return row?.role === "admin";
 }

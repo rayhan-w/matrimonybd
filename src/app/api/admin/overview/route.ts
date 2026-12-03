@@ -1,0 +1,153 @@
+import { NextResponse } from "next/server";
+import { getSessionUserId } from "@/lib/auth";
+import { ensureDbReady, isAdminUser, mapPackageRow, mapProfileRow } from "@/lib/db";
+
+export async function GET() {
+  const userId = await getSessionUserId();
+  const db = await ensureDbReady();
+
+  if (!userId || !isAdminUser(db, userId)) {
+    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  }
+
+  const totalUsers = Number(
+    (db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'user'").get() as { cnt: number })
+      .cnt
+  );
+  const totalProfiles = Number(
+    (db.prepare("SELECT COUNT(*) as cnt FROM profiles").get() as { cnt: number }).cnt
+  );
+  const totalBrides = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE gender = 'Bride'").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const totalGrooms = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE gender = 'Groom'").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const nidVerifiedCount = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE nid_verified = 1").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const faceVerifiedCount = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE face_verified = 1").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const featuredCount = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE is_featured = 1").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const suspendedCount = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE is_suspended = 1").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const totalInterests = Number(
+    (db.prepare("SELECT COUNT(*) as cnt FROM interests").get() as { cnt: number }).cnt
+  );
+  const acceptedInterests = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM interests WHERE status = 'accepted'").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
+  const totalMessages = Number(
+    (db.prepare("SELECT COUNT(*) as cnt FROM messages").get() as { cnt: number }).cnt
+  );
+  const trxStats = db
+    .prepare(
+      "SELECT COUNT(*) as cnt, COALESCE(SUM(amount_bdt), 0) as revenue FROM transactions"
+    )
+    .get() as { cnt: number; revenue: number };
+
+  const profileRows = db
+    .prepare(
+      `SELECT p.*, u.email, u.phone, u.interests_remaining, u.contacts_remaining,
+              u.active_package_id, pkg.name_en as package_name_en,
+              v.nid_number, v.selfie_submitted
+       FROM profiles p
+       JOIN users u ON u.id = p.user_id
+       LEFT JOIN packages pkg ON pkg.id = u.active_package_id
+       LEFT JOIN verifications v ON v.user_id = p.user_id
+       ORDER BY p.id DESC`
+    )
+    .all();
+
+  const profiles = profileRows.map((row) => ({
+    ...mapProfileRow(row),
+    email: String(row.email),
+    phone: String(row.phone),
+    interests_remaining: Number(row.interests_remaining),
+    contacts_remaining: Number(row.contacts_remaining),
+    package_name_en: row.package_name_en ? String(row.package_name_en) : null,
+    nid_number: row.nid_number ? String(row.nid_number) : null,
+    selfie_submitted: Boolean(row.selfie_submitted),
+  }));
+
+  const packageRows = db
+    .prepare("SELECT * FROM packages ORDER BY duration_days ASC")
+    .all();
+
+  const trxRows = db
+    .prepare(
+      `SELECT t.id, t.trx_id, t.payment_method, t.amount_bdt, t.status, t.created_at,
+              u.email, u.phone, pkg.name_en as package_name
+       FROM transactions t
+       JOIN users u ON u.id = t.user_id
+       JOIN packages pkg ON pkg.id = t.package_id
+       ORDER BY t.id DESC
+       LIMIT 50`
+    )
+    .all();
+
+  const transactions = trxRows.map((r) => ({
+    id: Number(r.id),
+    trx_id: String(r.trx_id),
+    payment_method: String(r.payment_method),
+    amount_bdt: Number(r.amount_bdt),
+    status: String(r.status),
+    created_at: String(r.created_at),
+    email: String(r.email),
+    phone: String(r.phone),
+    package_name: String(r.package_name),
+  }));
+
+  return NextResponse.json({
+    stats: {
+      totalUsers,
+      totalProfiles,
+      totalBrides,
+      totalGrooms,
+      nidVerifiedCount,
+      faceVerifiedCount,
+      featuredCount,
+      suspendedCount,
+      totalInterests,
+      acceptedInterests,
+      totalMessages,
+      totalTransactions: Number(trxStats.cnt),
+      totalRevenueBdt: Number(trxStats.revenue),
+    },
+    profiles,
+    packages: packageRows.map(mapPackageRow),
+    transactions,
+  });
+}

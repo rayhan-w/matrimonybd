@@ -63,15 +63,19 @@ export function Navbar() {
           })}
           {user && (
             <Link
-              href="/dashboard"
+              href={user.role === "admin" ? "/admin" : "/dashboard"}
               className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                pathname.startsWith("/dashboard")
+                pathname.startsWith("/dashboard") || pathname.startsWith("/admin")
                   ? "bg-pink-50 text-[#FF4D8D]"
                   : "text-[#4A3B4D] hover:text-[#FF4D8D] hover:bg-pink-50/50"
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
-              {t.nav.dashboard}
+              {user.role === "admin"
+                ? lang === "bn"
+                  ? "অ্যাডমিন প্যানেল"
+                  : "Admin Panel"
+                : t.nav.dashboard}
             </Link>
           )}
         </nav>
@@ -121,12 +125,14 @@ export function Navbar() {
                 </span>
               </Link>
               <Link
-                href="/dashboard"
+                href={user.role === "admin" ? "/admin" : "/dashboard"}
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1F1622] text-white text-xs font-semibold hover:bg-[#352639] transition-colors"
               >
                 <User className="w-3.5 h-3.5 text-[#FF4D8D]" />
                 <span className="max-w-[120px] truncate">
-                  {myProfile?.full_name.split(" ")[0] || t.nav.dashboard}
+                  {user.role === "admin"
+                    ? "Admin"
+                    : myProfile?.full_name.split(" ")[0] || t.nav.dashboard}
                 </span>
               </Link>
               <button
@@ -188,11 +194,13 @@ export function Navbar() {
           {user ? (
             <>
               <Link
-                href="/dashboard"
+                href={user.role === "admin" ? "/admin" : "/dashboard"}
                 onClick={() => setMobileOpen(false)}
                 className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-pink-50 text-[#FF4D8D]"
               >
-                {t.nav.dashboard} ({user.interests_remaining}I · {user.contacts_remaining}C)
+                {user.role === "admin"
+                  ? "Admin Panel"
+                  : `${t.nav.dashboard} (${user.interests_remaining}I · ${user.contacts_remaining}C)`}
               </Link>
               <button
                 type="button"
