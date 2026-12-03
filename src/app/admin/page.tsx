@@ -9,7 +9,9 @@ import {
   Coins,
   CreditCard,
   ExternalLink,
+  Globe,
   Package,
+  Plus,
   RefreshCw,
   ScanFace,
   Search,
@@ -20,9 +22,9 @@ import {
   Users,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import type { PackageRecord, ProfileRecord } from "@/lib/types";
+import type { CountryRecord, PackageRecord, ProfileRecord } from "@/lib/types";
 
-type AdminTab = "profiles" | "verifications" | "packages" | "transactions";
+type AdminTab = "profiles" | "verifications" | "countries" | "packages" | "transactions";
 
 interface AdminProfileItem extends ProfileRecord {
   email: string;
@@ -68,6 +70,7 @@ export default function AdminPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [profiles, setProfiles] = useState<AdminProfileItem[]>([]);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
+  const [countries, setCountries] = useState<CountryRecord[]>([]);
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "featured" | "suspended" | "unverified">(
@@ -75,6 +78,13 @@ export default function AdminPage() {
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+
+  // Add country form
+  const [newCountryEn, setNewCountryEn] = useState("");
+  const [newCountryBn, setNewCountryBn] = useState("");
+  const [newCountryCode, setNewCountryCode] = useState("");
+  const [newCountryOrder, setNewCountryOrder] = useState(20);
+  const [addingCountry, setAddingCountry] = useState(false);
 
   // Admin inline login form state (when not logged in as admin)
   const [emailInput, setEmailInput] = useState("");
@@ -91,11 +101,13 @@ export default function AdminPage() {
         stats: AdminStats;
         profiles: AdminProfileItem[];
         packages: PackageRecord[];
+        countries: CountryRecord[];
         transactions: AdminTransaction[];
       };
       setStats(data.stats);
       setProfiles(data.profiles);
       setPackages(data.packages);
+      setCountries(data.countries || []);
       setTransactions(data.transactions);
     }
   }, []);
@@ -111,6 +123,7 @@ export default function AdminPage() {
             stats: AdminStats;
             profiles: AdminProfileItem[];
             packages: PackageRecord[];
+            countries: CountryRecord[];
             transactions: AdminTransaction[];
           } | null
         ) => {
@@ -118,6 +131,7 @@ export default function AdminPage() {
           setStats(data.stats);
           setProfiles(data.profiles);
           setPackages(data.packages);
+          setCountries(data.countries || []);
           setTransactions(data.transactions);
         }
       )
@@ -183,6 +197,69 @@ export default function AdminPage() {
       if (res.ok) {
         await reloadOverview();
         setNotice(`Deleted ${fullName}`);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAddCountry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCountryEn.trim()) return;
+    setAddingCountry(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/countries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name_en: newCountryEn.trim(),
+          name_bn: newCountryBn.trim() || newCountryEn.trim(),
+          code: newCountryCode.trim(),
+          sort_order: newCountryOrder,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice(data.error || "Could not add country");
+        return;
+      }
+      setNewCountryEn("");
+      setNewCountryBn("");
+      setNewCountryCode("");
+      await reloadOverview();
+      setNotice(`Added country: ${newCountryEn.trim()}`);
+    } finally {
+      setAddingCountry(false);
+    }
+  };
+
+  const toggleCountryActive = async (c: CountryRecord) => {
+    setBusyId(c.id);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/countries", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: c.id, is_active: !c.is_active }),
+      });
+      if (res.ok) {
+        await reloadOverview();
+        setNotice(`${c.name_en} is now ${!c.is_active ? "Active" : "Hidden"}`);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deleteCountry = async (c: CountryRecord) => {
+    setBusyId(c.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/countries?id=${c.id}`, { method: "DELETE" });
+      if (res.ok) {
+        await reloadOverview();
+        setNotice(`Removed country: ${c.name_en}`);
       }
     } finally {
       setBusyId(null);
@@ -350,6 +427,11 @@ export default function AdminPage() {
               id: "verifications",
               label: lang === "bn" ? "ভেরিফিকেশন কিউ" : "Verification Queue",
               icon: BadgeCheck,
+            },
+            {
+              id: "countries",
+              label: lang === "bn" ? "দেশ ম্যানেজার" : "Countries",
+              icon: Globe,
             },
             { id: "packages", label: lang === "bn" ? "প্যাকেজ ম্যানেজার" : "Packages", icon: Package },
             {
@@ -669,7 +751,145 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 3: PACKAGES MANAGER */}
+      {/* TAB 3: COUNTRIES MANAGER */}
+      {tab === "countries" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleAddCountry}
+            className="lg:col-span-4 card-elevated rounded-2xl p-5 space-y-3.5"
+          >
+            <h2 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
+              <Globe className="w-5 h-5 text-[#FF4D8D]" />
+              {lang === "bn" ? "নতুন দেশ যোগ করুন" : "Add New Country"}
+            </h2>
+            <p className="text-xs text-[#6B5B6E]">
+              {lang === "bn"
+                ? "এখানে যোগ করা দেশগুলো রেজিস্ট্রেশন ও সার্চ ফিল্টারে স্বয়ংক্রিয়ভাবে দেখাবে।"
+                : "Countries added here immediately appear in Registration & Search filters."}
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Country Name (English) *
+              </label>
+              <input
+                type="text"
+                required
+                value={newCountryEn}
+                onChange={(e) => setNewCountryEn(e.target.value)}
+                placeholder="e.g. Germany, Singapore, Qatar"
+                className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Country Name (বাংলা)
+              </label>
+              <input
+                type="text"
+                value={newCountryBn}
+                onChange={(e) => setNewCountryBn(e.target.value)}
+                placeholder="যেমন: জার্মানি, সিঙ্গাপুর"
+                className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  ISO Code
+                </label>
+                <input
+                  type="text"
+                  value={newCountryCode}
+                  onChange={(e) => setNewCountryCode(e.target.value)}
+                  placeholder="DE"
+                  maxLength={6}
+                  className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm uppercase"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  Sort Order
+                </label>
+                <input
+                  type="number"
+                  value={newCountryOrder}
+                  onChange={(e) => setNewCountryOrder(Number(e.target.value))}
+                  className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={addingCountry}
+              className="w-full py-2.5 rounded-xl text-xs font-bold text-white brand-gradient flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <Plus className="w-4 h-4" />
+              {addingCountry
+                ? "Adding..."
+                : lang === "bn"
+                  ? "দেশ যোগ করুন"
+                  : "Add Country"}
+            </button>
+          </form>
+
+          <div className="lg:col-span-8 card-elevated rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
+                <tr>
+                  <th className="p-3.5 font-bold">Order</th>
+                  <th className="p-3.5 font-bold">Country (EN / বাংলা)</th>
+                  <th className="p-3.5 font-bold">Code</th>
+                  <th className="p-3.5 font-bold">Status</th>
+                  <th className="p-3.5 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-pink-100">
+                {countries.map((c) => (
+                  <tr key={c.id} className={!c.is_active ? "opacity-60 bg-slate-50" : ""}>
+                    <td className="p-3.5 font-mono text-xs text-[#6B5B6E]">{c.sort_order}</td>
+                    <td className="p-3.5">
+                      <p className="font-bold text-[#1F1622]">{c.name_en}</p>
+                      <p className="text-xs text-[#6B5B6E]">{c.name_bn}</p>
+                    </td>
+                    <td className="p-3.5 font-mono font-semibold text-xs">{c.code || "—"}</td>
+                    <td className="p-3.5">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          c.is_active
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200 text-slate-700"
+                        }`}
+                      >
+                        {c.is_active ? "Active" : "Hidden"}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={busyId === c.id}
+                        onClick={() => void toggleCountryActive(c)}
+                        className="px-3 py-1.5 rounded-lg bg-pink-50 text-[#FF4D8D] hover:bg-pink-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        {c.is_active ? "Hide" : "Enable"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === c.id}
+                        onClick={() => void deleteCountry(c)}
+                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: PACKAGES MANAGER */}
       {tab === "packages" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {packages.map((pkg) => (

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Sparkles, Upload } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import {
@@ -11,6 +11,7 @@ import {
   EDUCATION_LEVELS,
   MARITAL_STATUSES,
   RELIGIONS,
+  type CountryRecord,
 } from "@/lib/types";
 
 export default function RegisterPage() {
@@ -19,6 +20,20 @@ export default function RegisterPage() {
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [countries, setCountries] = useState<CountryRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/countries")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { countries: CountryRecord[] } | null) => {
+        if (active && data?.countries) setCountries(data.countries);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [form, setForm] = useState({
     managed_by: "Self",
@@ -34,6 +49,7 @@ export default function RegisterPage() {
     religion: "Islam",
     sect_caste: "Sunni",
     mother_tongue: "Bengali",
+    country: "Bangladesh",
     division: "Dhaka",
     district: "Dhaka",
     current_city: "Dhanmondi, Dhaka",
@@ -333,6 +349,26 @@ export default function RegisterPage() {
                   placeholder="Sunni / Brahmin / Catholic..."
                   className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  {lang === "bn" ? "দেশ (Country)" : "Country"}
+                </label>
+                <select
+                  value={form.country}
+                  onChange={(e) => update("country", e.target.value)}
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
+                >
+                  {countries.length === 0 ? (
+                    <option value="Bangladesh">Bangladesh</option>
+                  ) : (
+                    countries.map((c) => (
+                      <option key={c.id} value={c.name_en}>
+                        {lang === "bn" ? `${c.name_bn} (${c.name_en})` : c.name_en}
+                      </option>
+                    ))
+                  )}
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">

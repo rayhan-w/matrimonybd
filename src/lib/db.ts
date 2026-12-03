@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { get, put } from "@vercel/blob";
 import { hashPassword } from "./auth";
-import type { PackageRecord, ProfileRecord, UserPublic } from "./types";
+import type { CountryRecord, PackageRecord, ProfileRecord, UserPublic } from "./types";
 
 const BLOB_DB_PATHNAME = "matrimony-db/matrimony.db";
 
@@ -176,6 +176,7 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       religion TEXT NOT NULL,
       sect_caste TEXT NOT NULL DEFAULT '',
       mother_tongue TEXT NOT NULL DEFAULT 'Bengali',
+      country TEXT NOT NULL DEFAULT 'Bangladesh',
       division TEXT NOT NULL,
       district TEXT NOT NULL,
       current_city TEXT NOT NULL,
@@ -260,6 +261,16 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       phone_otp_verified INTEGER NOT NULL DEFAULT 1,
       submitted_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS countries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name_en TEXT UNIQUE NOT NULL,
+      name_bn TEXT NOT NULL,
+      code TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 100,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   const pkgCountRow = db.prepare("SELECT COUNT(*) as cnt FROM packages").get() as { cnt: number };
@@ -281,6 +292,33 @@ function ensureAdminAndMigrations(db: DatabaseSync): boolean {
   const cols = db.prepare("PRAGMA table_info(profiles)").all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === "is_suspended")) {
     db.exec("ALTER TABLE profiles ADD COLUMN is_suspended INTEGER NOT NULL DEFAULT 0;");
+    changed = true;
+  }
+  if (!cols.some((c) => c.name === "country")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN country TEXT NOT NULL DEFAULT 'Bangladesh';");
+    changed = true;
+  }
+
+  const countryCountRow = db
+    .prepare("SELECT COUNT(*) as cnt FROM countries")
+    .get() as { cnt: number };
+  if (Number(countryCountRow.cnt) === 0) {
+    const insertCountry = db.prepare(
+      "INSERT INTO countries (name_en, name_bn, code, is_active, sort_order) VALUES (?, ?, ?, 1, ?)"
+    );
+    const defaultCountries: Array<[string, string, string, number]> = [
+      ["Bangladesh", "বাংলাদেশ", "BD", 1],
+      ["United Kingdom", "যুক্তরাজ্য", "GB", 2],
+      ["United States", "যুক্তরাষ্ট্র", "US", 3],
+      ["Canada", "কানাডা", "CA", 4],
+      ["United Arab Emirates", "সংযুক্ত আরব আমিরাত", "AE", 5],
+      ["Saudi Arabia", "সৌদি আরব", "SA", 6],
+      ["Australia", "অস্ট্রেলিয়া", "AU", 7],
+      ["Malaysia", "মালয়েশিয়া", "MY", 8],
+    ];
+    for (const [en, bn, code, order] of defaultCountries) {
+      insertCountry.run(en, bn, code, order);
+    }
     changed = true;
   }
 
@@ -1160,6 +1198,7 @@ export function mapProfileRow(row: Record<string, unknown>): ProfileRecord {
     religion: String(row.religion),
     sect_caste: String(row.sect_caste ?? ""),
     mother_tongue: String(row.mother_tongue ?? "Bengali"),
+    country: String(row.country ?? "Bangladesh"),
     division: String(row.division),
     district: String(row.district),
     current_city: String(row.current_city),
@@ -1187,6 +1226,18 @@ export function mapProfileRow(row: Record<string, unknown>): ProfileRecord {
     is_featured: Boolean(row.is_featured),
     is_suspended: Boolean(row.is_suspended ?? 0),
     last_active_at: String(row.last_active_at),
+    created_at: String(row.created_at),
+  };
+}
+
+export function mapCountryRow(row: Record<string, unknown>): CountryRecord {
+  return {
+    id: Number(row.id),
+    name_en: String(row.name_en),
+    name_bn: String(row.name_bn),
+    code: String(row.code ?? ""),
+    is_active: Boolean(row.is_active),
+    sort_order: Number(row.sort_order ?? 100),
     created_at: String(row.created_at),
   };
 }

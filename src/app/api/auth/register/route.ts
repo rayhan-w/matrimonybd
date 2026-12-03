@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       `INSERT INTO profiles (
         user_id, biodata_code, full_name, gender, managed_by, date_of_birth, age,
         marital_status, height, religion, sect_caste, mother_tongue,
-        division, district, current_city, hometown,
+        country, division, district, current_city, hometown,
         education_level, education_detail, profession, company_org, monthly_income,
         family_type, father_occupation, mother_occupation, siblings,
         about_me, partner_expectations, partner_age_min, partner_age_max, partner_districts,
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
@@ -93,6 +93,7 @@ export async function POST(request: Request) {
       String(body.religion || "Islam"),
       String(body.sect_caste || ""),
       String(body.mother_tongue || "Bengali"),
+      String(body.country || "Bangladesh"),
       String(body.division || "Dhaka"),
       String(body.district || "Dhaka"),
       String(body.current_city || "Dhaka"),

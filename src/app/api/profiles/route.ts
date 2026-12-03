@@ -10,6 +10,7 @@ export async function GET(request: Request) {
 
     const gender = sp.get("gender") || "";
     const religion = sp.get("religion") || "";
+    const country = sp.get("country") || "";
     const division = sp.get("division") || "";
     const district = sp.get("district") || "";
     const maritalStatus = sp.get("maritalStatus") || "";
@@ -33,6 +34,10 @@ export async function GET(request: Request) {
     if (religion && religion !== "Any") {
       clauses.push("religion = ?");
       params.push(religion);
+    }
+    if (country && country !== "Any") {
+      clauses.push("country = ?");
+      params.push(country);
     }
     if (division && division !== "Any") {
       clauses.push("division = ?");
@@ -128,6 +133,7 @@ export async function PATCH(request: Request) {
       "height",
       "religion",
       "sect_caste",
+      "country",
       "division",
       "district",
       "current_city",

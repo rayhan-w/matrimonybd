@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { ensureDbReady, isAdminUser, mapPackageRow, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, isAdminUser, mapCountryRow, mapPackageRow, mapProfileRow } from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -106,6 +106,10 @@ export async function GET() {
     .prepare("SELECT * FROM packages ORDER BY duration_days ASC")
     .all();
 
+  const countryRows = db
+    .prepare("SELECT * FROM countries ORDER BY sort_order ASC, name_en ASC")
+    .all();
+
   const trxRows = db
     .prepare(
       `SELECT t.id, t.trx_id, t.payment_method, t.amount_bdt, t.status, t.created_at,
@@ -148,6 +152,7 @@ export async function GET() {
     },
     profiles,
     packages: packageRows.map(mapPackageRow),
+    countries: countryRows.map(mapCountryRow),
     transactions,
   });
 }

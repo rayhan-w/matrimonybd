@@ -409,6 +409,10 @@ function ProfileDetailContent() {
               <InfoRow label={t.labels.sect} value={profile.sect_caste || "—"} />
               <InfoRow label={t.labels.motherTongue} value={profile.mother_tongue} />
               <InfoRow label={t.labels.maritalStatus} value={profile.marital_status} />
+              <InfoRow
+                label={lang === "bn" ? "দেশ" : "Country"}
+                value={profile.country || "Bangladesh"}
+              />
               <InfoRow label={t.labels.location} value={profile.current_city} />
               <InfoRow
                 label={t.labels.hometown}

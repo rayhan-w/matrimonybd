@@ -11,6 +11,7 @@ import {
   EDUCATION_LEVELS,
   MARITAL_STATUSES,
   RELIGIONS,
+  type CountryRecord,
   type ProfileRecord,
 } from "@/lib/types";
 
@@ -21,6 +22,7 @@ function BrowseProfilesContent() {
 
   const [gender, setGender] = useState(searchParams.get("gender") || "Any");
   const [religion, setReligion] = useState(searchParams.get("religion") || "Any");
+  const [country, setCountry] = useState(searchParams.get("country") || "Any");
   const [division, setDivision] = useState(searchParams.get("division") || "Any");
   const [district, setDistrict] = useState(searchParams.get("district") || "Any");
   const [maritalStatus, setMaritalStatus] = useState(
@@ -38,14 +40,29 @@ function BrowseProfilesContent() {
   const [sort, setSort] = useState(searchParams.get("sort") || "active");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
+  const [countries, setCountries] = useState<CountryRecord[]>([]);
   const [profiles, setProfiles] = useState<ProfileRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/countries")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { countries: CountryRecord[] } | null) => {
+        if (active && data?.countries) setCountries(data.countries);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams();
     if (gender !== "Any") params.set("gender", gender);
     if (religion !== "Any") params.set("religion", religion);
+    if (country !== "Any") params.set("country", country);
     if (division !== "Any") params.set("division", division);
     if (district !== "Any") params.set("district", district);
     if (maritalStatus !== "Any") params.set("maritalStatus", maritalStatus);
@@ -75,6 +92,7 @@ function BrowseProfilesContent() {
   }, [
     gender,
     religion,
+    country,
     division,
     district,
     maritalStatus,
@@ -91,6 +109,7 @@ function BrowseProfilesContent() {
   const resetFilters = () => {
     setGender("Any");
     setReligion("Any");
+    setCountry("Any");
     setDivision("Any");
     setDistrict("Any");
     setMaritalStatus("Any");
@@ -253,6 +272,25 @@ function BrowseProfilesContent() {
               {RELIGIONS.map((r) => (
                 <option key={r} value={r}>
                   {r}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Country */}
+          <div>
+            <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+              {lang === "bn" ? "দেশ" : "Country"}
+            </label>
+            <select
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="w-full rounded-xl border border-pink-200 bg-white px-3 py-2 text-sm"
+            >
+              <option value="Any">{t.quickSearch.any}</option>
+              {countries.map((c) => (
+                <option key={c.id} value={c.name_en}>
+                  {lang === "bn" ? c.name_bn : c.name_en}
                 </option>
               ))}
             </select>

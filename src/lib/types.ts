@@ -1,5 +1,15 @@
 export type Language = "en" | "bn";
 
+export interface CountryRecord {
+  id: number;
+  name_en: string;
+  name_bn: string;
+  code: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
 export interface PackageRecord {
   id: number;
   slug: string;
@@ -44,6 +54,7 @@ export interface ProfileRecord {
   religion: string;
   sect_caste: string;
   mother_tongue: string;
+  country: string;
   division: string;
   district: string;
   current_city: string;
