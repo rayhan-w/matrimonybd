@@ -92,11 +92,21 @@ export function Footer() {
           </p>
           <p className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-[#FF4D8D] shrink-0" />
-            <span>{settings.helpline}</span>
+            <a
+              href={`tel:${settings.helpline.replace(/\s+/g, "")}`}
+              className="hover:text-[#FF4D8D] transition-colors"
+            >
+              {settings.helpline}
+            </a>
           </p>
           <p className="flex items-center gap-2 min-w-0">
             <Mail className="w-4 h-4 text-[#FF4D8D] shrink-0" />
-            <span className="break-all">{settings.support_email}</span>
+            <a
+              href={`mailto:${settings.support_email}`}
+              className="break-all hover:text-[#FF4D8D] transition-colors"
+            >
+              {settings.support_email}
+            </a>
           </p>
           {(settings.facebook_url || settings.youtube_url || settings.instagram_url) && (
             <div className="flex flex-wrap gap-2 pt-2 text-xs">

@@ -172,9 +172,9 @@ export const translations = {
     footer: {
       about:
         "MatrimonyBD is a verification-first Bangladeshi matchmaking platform connecting families safely and respectfully.",
-      officeTitle: "Dhaka Office & Support",
-      officeAddress: "House 24, Road 9/A, Dhanmondi, Dhaka 1209",
-      helpline: "Helpline: +88 096 38 088 088",
+      officeTitle: "Office & Support",
+      officeAddress: "Bhimbazar, Gazipur Sadar, Gazipur",
+      helpline: "Helpline: 01711704004",
       linksTitle: "Platform",
       policiesTitle: "Safety & Policies",
       rights: "All rights reserved.",
@@ -376,9 +376,9 @@ export const translations = {
     footer: {
       about:
         "ম্যাট্রিমনি বিডি একটি নিরাপদ ও ভেরিফায়েড বাংলাদেশি ম্যাট্রিমনি প্ল্যাটফর্ম, যা পরিবারগুলোকে সম্মানের সাথে যুক্ত করে।",
-      officeTitle: "ঢাকা অফিস ও সহায়তা",
-      officeAddress: "বাড়ি ২৪, রোড ৯/এ, ধানমন্ডি, ঢাকা ১২০৯",
-      helpline: "হেল্পলাইন: +৮৮ ০৯৬ ৩৮ ০৮৮ ০৮৮",
+      officeTitle: "অফিস ও যোগাযোগ",
+      officeAddress: "ভীমবাজার, গাজীপুর সদর, গাজীপুর",
+      helpline: "হেল্পলাইন: 01711704004",
       linksTitle: "প্ল্যাটফর্ম",
       policiesTitle: "নিরাপত্তা ও নীতিমালা",
       rights: "সর্বস্বত্ব সংরক্ষিত।",

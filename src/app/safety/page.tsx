@@ -69,8 +69,8 @@ export default function SafetyPage() {
           <h3 className="font-bold text-lg">
             {lang === "bn" ? "সাহায্য বা রিপোর্ট করতে চান?" : "Need Family Support or Verification Help?"}
           </h3>
-          <p className="text-xs sm:text-sm text-pink-100/75 mt-1">
-            {officeAddress} · {settings.helpline}
+          <p className="text-xs sm:text-sm text-pink-100/75 mt-1 break-words">
+            {officeAddress} · {settings.helpline} · {settings.support_email}
           </p>
         </div>
         <Link
