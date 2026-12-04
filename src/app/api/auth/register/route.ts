@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
-import { ensureDbReady, getPublicUserById, mapProfileRow, persistDb } from "@/lib/db";
+import {
+  ensureDbReady,
+  findMatchingPartner,
+  getPublicUserById,
+  mapProfileRow,
+  persistDb,
+} from "@/lib/db";
 
 function computeAge(dob: string): number {
   const birth = new Date(dob);
@@ -62,23 +68,36 @@ export async function POST(request: Request) {
         ? `bride-${((userId - 1) % 4) + 1}`
         : `groom-${((userId - 1) % 4) + 1}`;
 
+    const countryVal = String(body.country || "Bangladesh");
+    const divisionVal = String(body.division || "Dhaka");
+    const districtVal = String(body.district || "Dhaka");
+    const thanaVal = String(body.thana || "");
+    const matchedPartner = findMatchingPartner(db, {
+      country: countryVal,
+      division: divisionVal,
+      district: districtVal,
+      thana: thanaVal,
+    });
+
     db.prepare(
       `INSERT INTO profiles (
         user_id, biodata_code, full_name, gender, managed_by, date_of_birth, age,
         marital_status, height, religion, sect_caste, mother_tongue,
-        country, division, district, current_city, hometown,
+        country, division, district, thana, current_city, hometown,
         education_level, education_detail, profession, company_org, monthly_income,
         family_type, father_occupation, mother_occupation, siblings,
         about_me, partner_expectations, partner_age_min, partner_age_max, partner_districts,
-        avatar_variant, photo_url, photo_privacy, phone_verified, nid_verified, face_verified, is_featured
+        avatar_variant, photo_url, photo_privacy, phone_verified, nid_verified, face_verified, is_featured,
+        assigned_partner_id
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, 1, 0, 0, 0
+        ?, ?, ?, 1, 0, 0, 0,
+        ?
       )`
     ).run(
       userId,
@@ -93,11 +112,12 @@ export async function POST(request: Request) {
       String(body.religion || "Islam"),
       String(body.sect_caste || ""),
       String(body.mother_tongue || "Bengali"),
-      String(body.country || "Bangladesh"),
-      String(body.division || "Dhaka"),
-      String(body.district || "Dhaka"),
-      String(body.current_city || "Dhaka"),
-      String(body.hometown || body.district || "Dhaka"),
+      countryVal,
+      divisionVal,
+      districtVal,
+      thanaVal,
+      String(body.current_city || districtVal),
+      String(body.hometown || districtVal),
       String(body.education_level || "Bachelor's / Honors"),
       String(body.education_detail || "Graduate"),
       String(body.profession || "Private Service"),
@@ -120,7 +140,8 @@ export async function POST(request: Request) {
       String(body.partner_districts || "Any"),
       avatarVariant,
       body.photo_url ? String(body.photo_url) : null,
-      body.photo_privacy === "protected" ? "protected" : "public"
+      body.photo_privacy === "protected" ? "protected" : "public",
+      matchedPartner ? matchedPartner.id : null
     );
 
     await persistDb();

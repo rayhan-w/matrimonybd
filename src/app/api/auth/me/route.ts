@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { ensureDbReady, getPublicUserById, mapProfileRow } from "@/lib/db";
+import { ensureDbReady, enrichProfileForViewer, getPublicUserById, mapProfileRow } from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -24,7 +24,9 @@ export async function GET() {
 
   return NextResponse.json({
     user,
-    profile: profileRow ? mapProfileRow(profileRow) : null,
+    profile: profileRow
+      ? enrichProfileForViewer(db, mapProfileRow(profileRow), userId)
+      : null,
     verification: verificationRow ?? null,
   });
 }

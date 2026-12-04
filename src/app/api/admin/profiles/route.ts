@@ -20,6 +20,7 @@ export async function PATCH(request: Request) {
     is_suspended?: boolean;
     interests_remaining?: number;
     contacts_remaining?: number;
+    assigned_partner_id?: number | null;
   };
 
   if (!body.profileId) {
@@ -48,6 +49,11 @@ export async function PATCH(request: Request) {
       profileUpdates.push(`${field} = ?`);
       profileVals.push(body[field] ? 1 : 0);
     }
+  }
+
+  if (body.assigned_partner_id !== undefined) {
+    profileUpdates.push("assigned_partner_id = ?");
+    profileVals.push(body.assigned_partner_id ? Number(body.assigned_partner_id) : null);
   }
 
   if (profileUpdates.length > 0) {

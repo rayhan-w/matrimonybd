@@ -3,7 +3,16 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { get, put } from "@vercel/blob";
 import { hashPassword } from "./auth";
-import type { CountryRecord, PackageRecord, ProfileRecord, UserPublic } from "./types";
+import {
+  BD_DISTRICTS,
+  BD_DIVISIONS,
+  type CountryRecord,
+  type PackageRecord,
+  type PartnerRecord,
+  type PartnerType,
+  type ProfileRecord,
+  type UserPublic,
+} from "./types";
 
 const BLOB_DB_PATHNAME = "matrimony-db/matrimony.db";
 
@@ -179,6 +188,7 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       country TEXT NOT NULL DEFAULT 'Bangladesh',
       division TEXT NOT NULL,
       district TEXT NOT NULL,
+      thana TEXT NOT NULL DEFAULT '',
       current_city TEXT NOT NULL,
       hometown TEXT NOT NULL,
       education_level TEXT NOT NULL,
@@ -203,6 +213,7 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       face_verified INTEGER NOT NULL DEFAULT 0,
       is_featured INTEGER NOT NULL DEFAULT 0,
       is_suspended INTEGER NOT NULL DEFAULT 0,
+      assigned_partner_id INTEGER,
       last_active_at TEXT NOT NULL DEFAULT (datetime('now')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -267,8 +278,27 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       name_en TEXT UNIQUE NOT NULL,
       name_bn TEXT NOT NULL,
       code TEXT NOT NULL DEFAULT '',
+      dial_code TEXT NOT NULL DEFAULT '+880',
+      phone_placeholder TEXT NOT NULL DEFAULT '+8801XXXXXXXXX',
+      divisions_json TEXT NOT NULL DEFAULT '[]',
+      districts_json TEXT NOT NULL DEFAULT '[]',
       is_active INTEGER NOT NULL DEFAULT 1,
       sort_order INTEGER NOT NULL DEFAULT 100,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS partners (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      partner_code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      partner_type TEXT NOT NULL CHECK(partner_type IN ('Channel Partner', 'Divisional Partner', 'Branch Partner')),
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT 'Bangladesh',
+      division TEXT NOT NULL DEFAULT '',
+      district TEXT NOT NULL DEFAULT '',
+      thana TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
@@ -298,28 +328,246 @@ function ensureAdminAndMigrations(db: DatabaseSync): boolean {
     db.exec("ALTER TABLE profiles ADD COLUMN country TEXT NOT NULL DEFAULT 'Bangladesh';");
     changed = true;
   }
+  if (!cols.some((c) => c.name === "thana")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN thana TEXT NOT NULL DEFAULT '';");
+    changed = true;
+  }
+  if (!cols.some((c) => c.name === "assigned_partner_id")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN assigned_partner_id INTEGER;");
+    changed = true;
+  }
+
+  const cCols = db.prepare("PRAGMA table_info(countries)").all() as Array<{ name: string }>;
+  if (!cCols.some((c) => c.name === "dial_code")) {
+    db.exec("ALTER TABLE countries ADD COLUMN dial_code TEXT NOT NULL DEFAULT '+880';");
+    changed = true;
+  }
+  if (!cCols.some((c) => c.name === "phone_placeholder")) {
+    db.exec(
+      "ALTER TABLE countries ADD COLUMN phone_placeholder TEXT NOT NULL DEFAULT '+8801XXXXXXXXX';"
+    );
+    changed = true;
+  }
+  if (!cCols.some((c) => c.name === "divisions_json")) {
+    db.exec("ALTER TABLE countries ADD COLUMN divisions_json TEXT NOT NULL DEFAULT '[]';");
+    changed = true;
+  }
+  if (!cCols.some((c) => c.name === "districts_json")) {
+    db.exec("ALTER TABLE countries ADD COLUMN districts_json TEXT NOT NULL DEFAULT '[]';");
+    changed = true;
+  }
+
+  const defaultCountryConfigs: Array<{
+    en: string;
+    bn: string;
+    code: string;
+    dial: string;
+    placeholder: string;
+    divisions: string[];
+    districts: string[];
+    order: number;
+  }> = [
+    {
+      en: "Bangladesh",
+      bn: "বাংলাদেশ",
+      code: "BD",
+      dial: "+880",
+      placeholder: "+88017XXXXXXXX",
+      divisions: [...BD_DIVISIONS],
+      districts: [...BD_DISTRICTS],
+      order: 1,
+    },
+    {
+      en: "United Kingdom",
+      bn: "যুক্তরাজ্য",
+      code: "GB",
+      dial: "+44",
+      placeholder: "+447700900077",
+      divisions: ["England", "Scotland", "Wales", "Northern Ireland"],
+      districts: ["London", "Birmingham", "Manchester", "Leeds", "Bradford"],
+      order: 2,
+    },
+    {
+      en: "United States",
+      bn: "যুক্তরাষ্ট্র",
+      code: "US",
+      dial: "+1",
+      placeholder: "+12025550142",
+      divisions: ["New York", "California", "Texas", "Michigan", "New Jersey"],
+      districts: ["New York City", "Buffalo", "Los Angeles", "Houston", "Detroit"],
+      order: 3,
+    },
+    {
+      en: "Canada",
+      bn: "কানাডা",
+      code: "CA",
+      dial: "+1",
+      placeholder: "+14165550199",
+      divisions: ["Ontario", "Quebec", "British Columbia", "Alberta"],
+      districts: ["Toronto", "Montreal", "Vancouver", "Calgary", "Ottawa"],
+      order: 4,
+    },
+    {
+      en: "United Arab Emirates",
+      bn: "সংযুক্ত আরব আমিরাত",
+      code: "AE",
+      dial: "+971",
+      placeholder: "+971501234567",
+      divisions: ["Dubai", "Abu Dhabi", "Sharjah", "Ajman"],
+      districts: ["Dubai", "Abu Dhabi", "Sharjah", "Al Ain"],
+      order: 5,
+    },
+    {
+      en: "Saudi Arabia",
+      bn: "সৌদি আরব",
+      code: "SA",
+      dial: "+966",
+      placeholder: "+966501234567",
+      divisions: ["Riyadh", "Makkah", "Madinah", "Eastern Province"],
+      districts: ["Riyadh", "Jeddah", "Makkah", "Dammam"],
+      order: 6,
+    },
+    {
+      en: "Australia",
+      bn: "অস্ট্রেলিয়া",
+      code: "AU",
+      dial: "+61",
+      placeholder: "+61412345678",
+      divisions: ["New South Wales", "Victoria", "Queensland", "Western Australia"],
+      districts: ["Sydney", "Melbourne", "Brisbane", "Perth"],
+      order: 7,
+    },
+    {
+      en: "Malaysia",
+      bn: "মালয়েশিয়া",
+      code: "MY",
+      dial: "+60",
+      placeholder: "+60123456789",
+      divisions: ["Kuala Lumpur", "Selangor", "Penang", "Johor"],
+      districts: ["Kuala Lumpur", "Petaling Jaya", "George Town", "Johor Bahru"],
+      order: 8,
+    },
+  ];
 
   const countryCountRow = db
     .prepare("SELECT COUNT(*) as cnt FROM countries")
     .get() as { cnt: number };
   if (Number(countryCountRow.cnt) === 0) {
     const insertCountry = db.prepare(
-      "INSERT INTO countries (name_en, name_bn, code, is_active, sort_order) VALUES (?, ?, ?, 1, ?)"
+      `INSERT INTO countries (name_en, name_bn, code, dial_code, phone_placeholder, divisions_json, districts_json, is_active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
     );
-    const defaultCountries: Array<[string, string, string, number]> = [
-      ["Bangladesh", "বাংলাদেশ", "BD", 1],
-      ["United Kingdom", "যুক্তরাজ্য", "GB", 2],
-      ["United States", "যুক্তরাষ্ট্র", "US", 3],
-      ["Canada", "কানাডা", "CA", 4],
-      ["United Arab Emirates", "সংযুক্ত আরব আমিরাত", "AE", 5],
-      ["Saudi Arabia", "সৌদি আরব", "SA", 6],
-      ["Australia", "অস্ট্রেলিয়া", "AU", 7],
-      ["Malaysia", "মালয়েশিয়া", "MY", 8],
-    ];
-    for (const [en, bn, code, order] of defaultCountries) {
-      insertCountry.run(en, bn, code, order);
+    for (const c of defaultCountryConfigs) {
+      insertCountry.run(
+        c.en,
+        c.bn,
+        c.code,
+        c.dial,
+        c.placeholder,
+        JSON.stringify(c.divisions),
+        JSON.stringify(c.districts),
+        c.order
+      );
     }
     changed = true;
+  } else {
+    const updateMeta = db.prepare(
+      `UPDATE countries
+       SET dial_code = ?, phone_placeholder = ?, divisions_json = ?, districts_json = ?
+       WHERE name_en = ? AND (divisions_json = '[]' OR divisions_json IS NULL)`
+    );
+    for (const c of defaultCountryConfigs) {
+      const r = updateMeta.run(
+        c.dial,
+        c.placeholder,
+        JSON.stringify(c.divisions),
+        JSON.stringify(c.districts),
+        c.en
+      );
+      if (Number(r.changes) > 0) changed = true;
+    }
+  }
+
+  const partnerCountRow = db
+    .prepare("SELECT COUNT(*) as cnt FROM partners")
+    .get() as { cnt: number };
+  if (Number(partnerCountRow.cnt) === 0) {
+    const insertPartner = db.prepare(
+      `INSERT INTO partners (partner_code, name, partner_type, phone, email, country, division, district, thana, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+    );
+    const seedPartners: Array<[string, string, PartnerType, string, string, string, string, string, string]> = [
+      [
+        "CP-BD-01",
+        "MatrimonyBD National Channel Partner",
+        "Channel Partner",
+        "+8809638088088",
+        "channel-bd@matrimonybd.example",
+        "Bangladesh",
+        "",
+        "",
+        "",
+      ],
+      [
+        "DP-DHK-01",
+        "Dhaka Divisional Partner Desk",
+        "Divisional Partner",
+        "+8801711220011",
+        "dhaka-div@matrimonybd.example",
+        "Bangladesh",
+        "Dhaka",
+        "",
+        "",
+      ],
+      [
+        "BP-DHK-DNM",
+        "Dhanmondi & Gulshan Branch Partner",
+        "Branch Partner",
+        "+8801711220022",
+        "dhanmondi-branch@matrimonybd.example",
+        "Bangladesh",
+        "Dhaka",
+        "Dhaka",
+        "Dhanmondi, Gulshan, Banani, Uttara",
+      ],
+      [
+        "BP-CTG-01",
+        "Chattogram Metro Branch Partner",
+        "Branch Partner",
+        "+8801811220033",
+        "ctg-branch@matrimonybd.example",
+        "Bangladesh",
+        "Chattogram",
+        "Chattogram",
+        "Khulshi, Panchlaish, Kotwali",
+      ],
+    ];
+    for (const p of seedPartners) {
+      insertPartner.run(...p);
+    }
+    changed = true;
+  }
+
+  // Auto-assign partner to any existing profile without one
+  const unassigned = db
+    .prepare(
+      "SELECT id, country, division, district, thana FROM profiles WHERE assigned_partner_id IS NULL"
+    )
+    .all();
+  for (const p of unassigned) {
+    const matched = findMatchingPartner(db, {
+      country: String(p.country ?? "Bangladesh"),
+      division: String(p.division ?? ""),
+      district: String(p.district ?? ""),
+      thana: String(p.thana ?? ""),
+    });
+    if (matched) {
+      db.prepare("UPDATE profiles SET assigned_partner_id = ? WHERE id = ?").run(
+        matched.id,
+        Number(p.id)
+      );
+      changed = true;
+    }
   }
 
   const adminRow = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
@@ -1201,6 +1449,7 @@ export function mapProfileRow(row: Record<string, unknown>): ProfileRecord {
     country: String(row.country ?? "Bangladesh"),
     division: String(row.division),
     district: String(row.district),
+    thana: String(row.thana ?? ""),
     current_city: String(row.current_city),
     hometown: String(row.hometown),
     education_level: String(row.education_level),
@@ -1225,9 +1474,19 @@ export function mapProfileRow(row: Record<string, unknown>): ProfileRecord {
     face_verified: Boolean(row.face_verified),
     is_featured: Boolean(row.is_featured),
     is_suspended: Boolean(row.is_suspended ?? 0),
+    assigned_partner_id: row.assigned_partner_id ? Number(row.assigned_partner_id) : null,
     last_active_at: String(row.last_active_at),
     created_at: String(row.created_at),
   };
+}
+
+function safeParseList(raw: unknown): string[] {
+  try {
+    const parsed = JSON.parse(String(raw ?? "[]"));
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function mapCountryRow(row: Record<string, unknown>): CountryRecord {
@@ -1236,10 +1495,91 @@ export function mapCountryRow(row: Record<string, unknown>): CountryRecord {
     name_en: String(row.name_en),
     name_bn: String(row.name_bn),
     code: String(row.code ?? ""),
+    dial_code: String(row.dial_code ?? "+880"),
+    phone_placeholder: String(row.phone_placeholder ?? "+8801XXXXXXXXX"),
+    divisions: safeParseList(row.divisions_json),
+    districts: safeParseList(row.districts_json),
     is_active: Boolean(row.is_active),
     sort_order: Number(row.sort_order ?? 100),
     created_at: String(row.created_at),
   };
+}
+
+export function mapPartnerRow(row: Record<string, unknown>): PartnerRecord {
+  return {
+    id: Number(row.id),
+    partner_code: String(row.partner_code),
+    name: String(row.name),
+    partner_type: row.partner_type as PartnerType,
+    phone: String(row.phone),
+    email: String(row.email ?? ""),
+    country: String(row.country ?? "Bangladesh"),
+    division: String(row.division ?? ""),
+    district: String(row.district ?? ""),
+    thana: String(row.thana ?? ""),
+    is_active: Boolean(row.is_active),
+    assigned_count: row.assigned_count !== undefined ? Number(row.assigned_count) : undefined,
+    created_at: String(row.created_at),
+  };
+}
+
+export function findMatchingPartner(
+  db: DatabaseSync,
+  loc: { country: string; division?: string; district?: string; thana?: string }
+): PartnerRecord | null {
+  const rows = db
+    .prepare("SELECT * FROM partners WHERE is_active = 1 AND LOWER(country) = LOWER(?)")
+    .all(loc.country || "Bangladesh");
+
+  const partners = rows.map(mapPartnerRow);
+  if (partners.length === 0) return null;
+
+  const div = (loc.division || "").trim().toLowerCase();
+  const dist = (loc.district || "").trim().toLowerCase();
+  const thana = (loc.thana || "").trim().toLowerCase();
+
+  // 1. Exact District + Thana match (Branch Partner)
+  if (dist && thana) {
+    const exactThana = partners.find((p) => {
+      if (p.district.trim().toLowerCase() !== dist) return false;
+      const list = p.thana
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+      return list.includes(thana);
+    });
+    if (exactThana) return exactThana;
+  }
+
+  // 2. District match (Branch Partner covering whole district or fallback)
+  if (dist) {
+    const distMatch =
+      partners.find(
+        (p) => p.district.trim().toLowerCase() === dist && p.thana.trim() === ""
+      ) || partners.find((p) => p.district.trim().toLowerCase() === dist);
+    if (distMatch) return distMatch;
+  }
+
+  // 3. Division / State match (Divisional Partner)
+  if (div) {
+    const divMatch = partners.find(
+      (p) =>
+        p.division.trim().toLowerCase() === div &&
+        p.district.trim() === ""
+    );
+    if (divMatch) return divMatch;
+  }
+
+  // 4. Country-wide Channel Partner
+  const channelMatch =
+    partners.find(
+      (p) =>
+        p.partner_type === "Channel Partner" &&
+        p.division.trim() === "" &&
+        p.district.trim() === ""
+    ) || partners.find((p) => p.partner_type === "Channel Partner");
+
+  return channelMatch || partners[0];
 }
 
 export function mapPackageRow(row: Record<string, unknown>): PackageRecord {
@@ -1340,6 +1680,16 @@ export function enrichProfileForViewer(
     }
   }
 
+  let assigned_partner: PartnerRecord | null = null;
+  if (isOwner && profile.assigned_partner_id) {
+    const partnerRow = db
+      .prepare("SELECT * FROM partners WHERE id = ?")
+      .get(profile.assigned_partner_id);
+    if (partnerRow) {
+      assigned_partner = mapPartnerRow(partnerRow);
+    }
+  }
+
   return {
     ...profile,
     is_shortlisted: shortlisted,
@@ -1347,6 +1697,7 @@ export function enrichProfileForViewer(
     contact_unlocked: canSeeContact,
     contact_phone,
     contact_email,
+    assigned_partner,
   };
 }
 

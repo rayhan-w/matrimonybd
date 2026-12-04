@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { ensureDbReady, isAdminUser, mapCountryRow, mapPackageRow, mapProfileRow } from "@/lib/db";
+import {
+  ensureDbReady,
+  isAdminUser,
+  mapCountryRow,
+  mapPackageRow,
+  mapPartnerRow,
+  mapProfileRow,
+} from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -82,11 +89,14 @@ export async function GET() {
     .prepare(
       `SELECT p.*, u.email, u.phone, u.interests_remaining, u.contacts_remaining,
               u.active_package_id, pkg.name_en as package_name_en,
-              v.nid_number, v.selfie_submitted
+              v.nid_number, v.selfie_submitted,
+              pt.name as assigned_partner_name, pt.partner_type as assigned_partner_type,
+              pt.partner_code as assigned_partner_code
        FROM profiles p
        JOIN users u ON u.id = p.user_id
        LEFT JOIN packages pkg ON pkg.id = u.active_package_id
        LEFT JOIN verifications v ON v.user_id = p.user_id
+       LEFT JOIN partners pt ON pt.id = p.assigned_partner_id
        ORDER BY p.id DESC`
     )
     .all();
@@ -100,6 +110,9 @@ export async function GET() {
     package_name_en: row.package_name_en ? String(row.package_name_en) : null,
     nid_number: row.nid_number ? String(row.nid_number) : null,
     selfie_submitted: Boolean(row.selfie_submitted),
+    assigned_partner_name: row.assigned_partner_name ? String(row.assigned_partner_name) : null,
+    assigned_partner_type: row.assigned_partner_type ? String(row.assigned_partner_type) : null,
+    assigned_partner_code: row.assigned_partner_code ? String(row.assigned_partner_code) : null,
   }));
 
   const packageRows = db
@@ -108,6 +121,16 @@ export async function GET() {
 
   const countryRows = db
     .prepare("SELECT * FROM countries ORDER BY sort_order ASC, name_en ASC")
+    .all();
+
+  const partnerRows = db
+    .prepare(
+      `SELECT pt.*, COUNT(p.id) as assigned_count
+       FROM partners pt
+       LEFT JOIN profiles p ON p.assigned_partner_id = pt.id
+       GROUP BY pt.id
+       ORDER BY pt.id DESC`
+    )
     .all();
 
   const trxRows = db
@@ -153,6 +176,7 @@ export async function GET() {
     profiles,
     packages: packageRows.map(mapPackageRow),
     countries: countryRows.map(mapCountryRow),
+    partners: partnerRows.map(mapPartnerRow),
     transactions,
   });
 }

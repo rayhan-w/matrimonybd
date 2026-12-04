@@ -5,8 +5,30 @@ export interface CountryRecord {
   name_en: string;
   name_bn: string;
   code: string;
+  dial_code: string;
+  phone_placeholder: string;
+  divisions: string[];
+  districts: string[];
   is_active: boolean;
   sort_order: number;
+  created_at: string;
+}
+
+export type PartnerType = "Channel Partner" | "Divisional Partner" | "Branch Partner";
+
+export interface PartnerRecord {
+  id: number;
+  partner_code: string;
+  name: string;
+  partner_type: PartnerType;
+  phone: string;
+  email: string;
+  country: string;
+  division: string;
+  district: string;
+  thana: string;
+  is_active: boolean;
+  assigned_count?: number;
   created_at: string;
 }
 
@@ -57,6 +79,7 @@ export interface ProfileRecord {
   country: string;
   division: string;
   district: string;
+  thana: string;
   current_city: string;
   hometown: string;
   education_level: string;
@@ -81,6 +104,8 @@ export interface ProfileRecord {
   face_verified: boolean;
   is_featured: boolean;
   is_suspended?: boolean;
+  assigned_partner_id?: number | null;
+  assigned_partner?: PartnerRecord | null;
   last_active_at: string;
   created_at: string;
   // Computed per viewer when returned by API
@@ -141,6 +166,40 @@ export const BD_DISTRICTS = [
   "Tangail",
   "Noakhali",
 ] as const;
+
+export const BD_THANAS: Record<string, string[]> = {
+  Dhaka: [
+    "Dhanmondi",
+    "Gulshan",
+    "Banani",
+    "Uttara",
+    "Mirpur",
+    "Mohammadpur",
+    "Motijheel",
+    "Badda",
+    "Rampura",
+    "Khilgaon",
+    "Savar",
+    "Keraniganj",
+  ],
+  Gazipur: ["Gazipur Sadar", "Tongi", "Sreepur", "Kaliakair", "Kapasia"],
+  Narayanganj: ["Narayanganj Sadar", "Fatullah", "Siddhirganj", "Sonargaon", "Rupganj"],
+  Chattogram: ["Kotwali", "Panchlaish", "Khulshi", "Halishahar", "Pahartali", "Patenga", "Agrabad"],
+  "Cox's Bazar": ["Cox's Bazar Sadar", "Teknaf", "Ukhiya", "Chakaria", "Ramu"],
+  Cumilla: ["Cumilla Sadar", "Daudkandi", "Chandina", "Laksam", "Chauddagram"],
+  Sylhet: ["Sylhet Sadar", "Zindabazar", "Beanibazar", "Golapganj", "Biswanath"],
+  Moulvibazar: ["Moulvibazar Sadar", "Sreemangal", "Kulaura", "Barlekha"],
+  Rajshahi: ["Boalia", "Rajpara", "Motihar", "Shah Makhdum", "Paba"],
+  Bogura: ["Bogura Sadar", "Sherpur", "Shibganj", "Dupchanchia"],
+  Khulna: ["Khulna Sadar", "Sonadanga", "Khalishpur", "Daulatpur"],
+  Jashore: ["Jashore Sadar", "Benapole", "Jhikargachha", "Abhaynagar"],
+  Barishal: ["Barishal Sadar", "Bakerganj", "Banaripara", "Mehendiganj"],
+  Rangpur: ["Rangpur Sadar", "Mithapukur", "Pirganj", "Badarganj"],
+  Dinajpur: ["Dinajpur Sadar", "Birganj", "Parbatipur", "Fulbari"],
+  Mymensingh: ["Mymensingh Sadar", "Trishal", "Bhaluka", "Muktagachha"],
+  Tangail: ["Tangail Sadar", "Mirzapur", "Madhupur", "Sakhipur"],
+  Noakhali: ["Noakhali Sadar", "Begumganj", "Companiganj", "Chatkhil"],
+};
 
 export const RELIGIONS = ["Islam", "Hinduism", "Buddhism", "Christianity"] as const;
 

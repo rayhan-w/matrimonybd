@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   BadgeCheck,
   Ban,
+  Building2,
   CheckCircle2,
   Coins,
   CreditCard,
@@ -22,9 +23,21 @@ import {
   Users,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import type { CountryRecord, PackageRecord, ProfileRecord } from "@/lib/types";
+import type {
+  CountryRecord,
+  PackageRecord,
+  PartnerRecord,
+  PartnerType,
+  ProfileRecord,
+} from "@/lib/types";
 
-type AdminTab = "profiles" | "verifications" | "countries" | "packages" | "transactions";
+type AdminTab =
+  | "profiles"
+  | "verifications"
+  | "countries"
+  | "partners"
+  | "packages"
+  | "transactions";
 
 interface AdminProfileItem extends ProfileRecord {
   email: string;
@@ -34,6 +47,9 @@ interface AdminProfileItem extends ProfileRecord {
   package_name_en: string | null;
   nid_number: string | null;
   selfie_submitted: boolean;
+  assigned_partner_name?: string | null;
+  assigned_partner_type?: string | null;
+  assigned_partner_code?: string | null;
 }
 
 interface AdminStats {
@@ -71,6 +87,7 @@ export default function AdminPage() {
   const [profiles, setProfiles] = useState<AdminProfileItem[]>([]);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
   const [countries, setCountries] = useState<CountryRecord[]>([]);
+  const [partners, setPartners] = useState<PartnerRecord[]>([]);
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "featured" | "suspended" | "unverified">(
@@ -83,8 +100,23 @@ export default function AdminPage() {
   const [newCountryEn, setNewCountryEn] = useState("");
   const [newCountryBn, setNewCountryBn] = useState("");
   const [newCountryCode, setNewCountryCode] = useState("");
+  const [newCountryDial, setNewCountryDial] = useState("+91");
+  const [newCountryPhoneEx, setNewCountryPhoneEx] = useState("+9198XXXXXXXX");
+  const [newCountryDivisions, setNewCountryDivisions] = useState("");
+  const [newCountryDistricts, setNewCountryDistricts] = useState("");
   const [newCountryOrder, setNewCountryOrder] = useState(20);
   const [addingCountry, setAddingCountry] = useState(false);
+
+  // Add partner form
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerType, setPartnerType] = useState<PartnerType>("Branch Partner");
+  const [partnerPhone, setPartnerPhone] = useState("+88017");
+  const [partnerEmail, setPartnerEmail] = useState("");
+  const [partnerCountry, setPartnerCountry] = useState("Bangladesh");
+  const [partnerDivision, setPartnerDivision] = useState("");
+  const [partnerDistrict, setPartnerDistrict] = useState("");
+  const [partnerThana, setPartnerThana] = useState("");
+  const [addingPartner, setAddingPartner] = useState(false);
 
   // Admin inline login form state (when not logged in as admin)
   const [emailInput, setEmailInput] = useState("");
@@ -102,12 +134,14 @@ export default function AdminPage() {
         profiles: AdminProfileItem[];
         packages: PackageRecord[];
         countries: CountryRecord[];
+        partners: PartnerRecord[];
         transactions: AdminTransaction[];
       };
       setStats(data.stats);
       setProfiles(data.profiles);
       setPackages(data.packages);
       setCountries(data.countries || []);
+      setPartners(data.partners || []);
       setTransactions(data.transactions);
     }
   }, []);
@@ -124,6 +158,7 @@ export default function AdminPage() {
             profiles: AdminProfileItem[];
             packages: PackageRecord[];
             countries: CountryRecord[];
+            partners: PartnerRecord[];
             transactions: AdminTransaction[];
           } | null
         ) => {
@@ -132,6 +167,7 @@ export default function AdminPage() {
           setProfiles(data.profiles);
           setPackages(data.packages);
           setCountries(data.countries || []);
+          setPartners(data.partners || []);
           setTransactions(data.transactions);
         }
       )
@@ -216,6 +252,10 @@ export default function AdminPage() {
           name_en: newCountryEn.trim(),
           name_bn: newCountryBn.trim() || newCountryEn.trim(),
           code: newCountryCode.trim(),
+          dial_code: newCountryDial.trim() || "+880",
+          phone_placeholder: newCountryPhoneEx.trim() || `${newCountryDial.trim()}XXXXXXXXXX`,
+          divisions: newCountryDivisions,
+          districts: newCountryDistricts,
           sort_order: newCountryOrder,
         }),
       });
@@ -227,10 +267,81 @@ export default function AdminPage() {
       setNewCountryEn("");
       setNewCountryBn("");
       setNewCountryCode("");
+      setNewCountryDivisions("");
+      setNewCountryDistricts("");
       await reloadOverview();
       setNotice(`Added country: ${newCountryEn.trim()}`);
     } finally {
       setAddingCountry(false);
+    }
+  };
+
+  const handleAddPartner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!partnerName.trim() || !partnerPhone.trim()) return;
+    setAddingPartner(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/partners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: partnerName.trim(),
+          partner_type: partnerType,
+          phone: partnerPhone.trim(),
+          email: partnerEmail.trim(),
+          country: partnerCountry,
+          division: partnerDivision.trim(),
+          district: partnerDistrict.trim(),
+          thana: partnerThana.trim(),
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice(data.error || "Could not add partner");
+        return;
+      }
+      setPartnerName("");
+      setPartnerEmail("");
+      setPartnerDivision("");
+      setPartnerDistrict("");
+      setPartnerThana("");
+      await reloadOverview();
+      setNotice(`Added ${partnerType}: ${partnerName.trim()}`);
+    } finally {
+      setAddingPartner(false);
+    }
+  };
+
+  const togglePartnerActive = async (pt: PartnerRecord) => {
+    setBusyId(pt.id);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/partners", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: pt.id, is_active: !pt.is_active }),
+      });
+      if (res.ok) {
+        await reloadOverview();
+        setNotice(`${pt.name} is now ${!pt.is_active ? "Active" : "Paused"}`);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deletePartner = async (pt: PartnerRecord) => {
+    setBusyId(pt.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/partners?id=${pt.id}`, { method: "DELETE" });
+      if (res.ok) {
+        await reloadOverview();
+        setNotice(`Removed partner: ${pt.name}`);
+      }
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -433,6 +544,11 @@ export default function AdminPage() {
               label: lang === "bn" ? "দেশ ম্যানেজার" : "Countries",
               icon: Globe,
             },
+            {
+              id: "partners",
+              label: lang === "bn" ? "পার্টনার নেটওয়ার্ক" : "Partners",
+              icon: Building2,
+            },
             { id: "packages", label: lang === "bn" ? "প্যাকেজ ম্যানেজার" : "Packages", icon: Package },
             {
               id: "transactions",
@@ -529,8 +645,14 @@ export default function AdminPage() {
                         </Link>
                       </div>
                       <p className="text-xs text-[#6B5B6E]">
-                        {p.biodata_code} · {p.gender} · {p.age}y · {p.district}
+                        {p.biodata_code} · {p.gender} · {p.age}y · {p.thana ? `${p.thana}, ` : ""}
+                        {p.district}, {p.country}
                       </p>
+                      {p.assigned_partner_name && (
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                          Under: {p.assigned_partner_name} ({p.assigned_partner_type})
+                        </span>
+                      )}
                     </td>
                     <td className="p-3.5 text-xs">
                       <p className="font-medium text-[#1F1622]">{p.email}</p>
@@ -756,67 +878,130 @@ export default function AdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleAddCountry}
-            className="lg:col-span-4 card-elevated rounded-2xl p-5 space-y-3.5"
+            className="lg:col-span-4 card-elevated rounded-2xl p-5 space-y-3"
           >
-            <h2 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
-              <Globe className="w-5 h-5 text-[#FF4D8D]" />
-              {lang === "bn" ? "নতুন দেশ যোগ করুন" : "Add New Country"}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
+                <Globe className="w-5 h-5 text-[#FF4D8D]" />
+                {lang === "bn" ? "নতুন দেশ যোগ করুন" : "Add Country & Regions"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCountryEn("India");
+                  setNewCountryBn("ভারত");
+                  setNewCountryCode("IN");
+                  setNewCountryDial("+91");
+                  setNewCountryPhoneEx("+9198XXXXXXXX");
+                  setNewCountryDivisions("West Bengal, Delhi, Maharashtra, Assam, Tripura, Karnataka");
+                  setNewCountryDistricts("Kolkata, Howrah, Siliguri, New Delhi, Mumbai, Guwahati, Agartala, Bengaluru");
+                  setNewCountryOrder(2);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-pink-50 text-[#FF4D8D] text-[10px] font-bold hover:bg-pink-100 cursor-pointer"
+              >
+                + India Preset
+              </button>
+            </div>
             <p className="text-xs text-[#6B5B6E]">
               {lang === "bn"
-                ? "এখানে যোগ করা দেশগুলো রেজিস্ট্রেশন ও সার্চ ফিল্টারে স্বয়ংক্রিয়ভাবে দেখাবে।"
-                : "Countries added here immediately appear in Registration & Search filters."}
+                ? "দেশ যোগ করলে রেজিস্ট্রেশনে ওই দেশের ফোন কোড (যেমন +91) ও স্টেট/সিটি চলে আসবে।"
+                : "Sets country dial code, phone format, and states/cities during Registration."}
             </p>
-            <div>
-              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                Country Name (English) *
-              </label>
-              <input
-                type="text"
-                required
-                value={newCountryEn}
-                onChange={(e) => setNewCountryEn(e.target.value)}
-                placeholder="e.g. Germany, Singapore, Qatar"
-                className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                Country Name (বাংলা)
-              </label>
-              <input
-                type="text"
-                value={newCountryBn}
-                onChange={(e) => setNewCountryBn(e.target.value)}
-                placeholder="যেমন: জার্মানি, সিঙ্গাপুর"
-                className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                  ISO Code
+                  Name (English) *
                 </label>
+                <input
+                  type="text"
+                  required
+                  value={newCountryEn}
+                  onChange={(e) => setNewCountryEn(e.target.value)}
+                  placeholder="India"
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  Name (বাংলা)
+                </label>
+                <input
+                  type="text"
+                  value={newCountryBn}
+                  onChange={(e) => setNewCountryBn(e.target.value)}
+                  placeholder="ভারত"
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">ISO</label>
                 <input
                   type="text"
                   value={newCountryCode}
                   onChange={(e) => setNewCountryCode(e.target.value)}
-                  placeholder="DE"
+                  placeholder="IN"
                   maxLength={6}
-                  className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm uppercase"
+                  className="w-full rounded-xl border border-pink-200 px-2.5 py-2 text-sm uppercase"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                  Sort Order
-                </label>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Dial Code</label>
+                <input
+                  type="text"
+                  required
+                  value={newCountryDial}
+                  onChange={(e) => setNewCountryDial(e.target.value)}
+                  placeholder="+91"
+                  className="w-full rounded-xl border border-pink-200 px-2.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Order</label>
                 <input
                   type="number"
                   value={newCountryOrder}
                   onChange={(e) => setNewCountryOrder(Number(e.target.value))}
-                  className="w-full rounded-xl border border-pink-200 px-3.5 py-2 text-sm"
+                  className="w-full rounded-xl border border-pink-200 px-2.5 py-2 text-sm"
                 />
               </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Phone Format Placeholder
+              </label>
+              <input
+                type="text"
+                value={newCountryPhoneEx}
+                onChange={(e) => setNewCountryPhoneEx(e.target.value)}
+                placeholder="+9198XXXXXXXX"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                States / Divisions (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={newCountryDivisions}
+                onChange={(e) => setNewCountryDivisions(e.target.value)}
+                placeholder="West Bengal, Delhi, Maharashtra"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Districts / Cities (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={newCountryDistricts}
+                onChange={(e) => setNewCountryDistricts(e.target.value)}
+                placeholder="Kolkata, Howrah, New Delhi, Mumbai"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
             </div>
             <button
               type="submit"
@@ -836,9 +1021,9 @@ export default function AdminPage() {
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
                 <tr>
-                  <th className="p-3.5 font-bold">Order</th>
                   <th className="p-3.5 font-bold">Country (EN / বাংলা)</th>
-                  <th className="p-3.5 font-bold">Code</th>
+                  <th className="p-3.5 font-bold">Dial & ISO</th>
+                  <th className="p-3.5 font-bold">Regions</th>
                   <th className="p-3.5 font-bold">Status</th>
                   <th className="p-3.5 font-bold text-right">Actions</th>
                 </tr>
@@ -846,12 +1031,17 @@ export default function AdminPage() {
               <tbody className="divide-y divide-pink-100">
                 {countries.map((c) => (
                   <tr key={c.id} className={!c.is_active ? "opacity-60 bg-slate-50" : ""}>
-                    <td className="p-3.5 font-mono text-xs text-[#6B5B6E]">{c.sort_order}</td>
                     <td className="p-3.5">
                       <p className="font-bold text-[#1F1622]">{c.name_en}</p>
                       <p className="text-xs text-[#6B5B6E]">{c.name_bn}</p>
                     </td>
-                    <td className="p-3.5 font-mono font-semibold text-xs">{c.code || "—"}</td>
+                    <td className="p-3.5 font-mono text-xs">
+                      <span className="font-bold text-[#FF4D8D]">{c.dial_code}</span>{" "}
+                      <span className="text-[#6B5B6E]">({c.code || "—"})</span>
+                    </td>
+                    <td className="p-3.5 text-xs text-[#5C4B5E]">
+                      {c.divisions.length} States · {c.districts.length} Cities
+                    </td>
                     <td className="p-3.5">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
@@ -889,7 +1079,214 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 4: PACKAGES MANAGER */}
+      {/* TAB 4: PARTNERS NETWORK */}
+      {tab === "partners" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleAddPartner}
+            className="lg:col-span-4 card-elevated rounded-2xl p-5 space-y-3"
+          >
+            <h2 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-[#FF4D8D]" />
+              {lang === "bn"
+                ? "চ্যানেল / ডিভিশনাল / ব্রাঞ্চ পার্টনার যোগ করুন"
+                : "Add Partner"}
+            </h2>
+            <p className="text-xs text-[#6B5B6E]">
+              {lang === "bn"
+                ? "নতুন ইউজার রেজিস্ট্রেশনে যে দেশ, জেলা বা থানা সিলেক্ট করবে, স্বয়ংক্রিয়ভাবে উক্ত পার্টনারের আন্ডারে পড়ে যাবে।"
+                : "New signups selecting a matching Country, Division, District, or Thana auto-assign to that partner."}
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Partner Type *
+              </label>
+              <select
+                value={partnerType}
+                onChange={(e) => setPartnerType(e.target.value as PartnerType)}
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white"
+              >
+                <option value="Branch Partner">Branch Partner (District / Thana)</option>
+                <option value="Divisional Partner">Divisional Partner (Division / State)</option>
+                <option value="Channel Partner">Channel Partner (Country-wide)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Partner / Office Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={partnerName}
+                onChange={(e) => setPartnerName(e.target.value)}
+                placeholder="e.g. Mirpur Branch Partner"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Phone *</label>
+                <input
+                  type="tel"
+                  required
+                  value={partnerPhone}
+                  onChange={(e) => setPartnerPhone(e.target.value)}
+                  placeholder="+88017..."
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Email</label>
+                <input
+                  type="email"
+                  value={partnerEmail}
+                  onChange={(e) => setPartnerEmail(e.target.value)}
+                  placeholder="branch@..."
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Country</label>
+              <select
+                value={partnerCountry}
+                onChange={(e) => setPartnerCountry(e.target.value)}
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white"
+              >
+                {countries.map((c) => (
+                  <option key={c.id} value={c.name_en}>
+                    {c.name_en}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  Division / State
+                </label>
+                <input
+                  type="text"
+                  value={partnerDivision}
+                  onChange={(e) => setPartnerDivision(e.target.value)}
+                  placeholder="e.g. Dhaka"
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  District / City
+                </label>
+                <input
+                  type="text"
+                  value={partnerDistrict}
+                  onChange={(e) => setPartnerDistrict(e.target.value)}
+                  placeholder="e.g. Dhaka"
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Thana / Area (comma-separated, optional)
+              </label>
+              <input
+                type="text"
+                value={partnerThana}
+                onChange={(e) => setPartnerThana(e.target.value)}
+                placeholder="e.g. Mirpur, Mohammadpur, Savar"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={addingPartner}
+              className="w-full py-2.5 rounded-xl text-xs font-bold text-white brand-gradient flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <Plus className="w-4 h-4" />
+              {addingPartner
+                ? "Adding..."
+                : lang === "bn"
+                  ? "পার্টনার যোগ করুন"
+                  : "Add Partner"}
+            </button>
+          </form>
+
+          <div className="lg:col-span-8 card-elevated rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
+                <tr>
+                  <th className="p-3.5 font-bold">Partner & Type</th>
+                  <th className="p-3.5 font-bold">Territory (Country / District / Thana)</th>
+                  <th className="p-3.5 font-bold">Members</th>
+                  <th className="p-3.5 font-bold">Status</th>
+                  <th className="p-3.5 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-pink-100">
+                {partners.map((pt) => (
+                  <tr key={pt.id} className={!pt.is_active ? "opacity-60 bg-slate-50" : ""}>
+                    <td className="p-3.5">
+                      <p className="font-bold text-[#1F1622]">{pt.name}</p>
+                      <p className="text-xs text-[#6B5B6E]">
+                        <span className="font-mono font-bold text-[#FF4D8D]">
+                          {pt.partner_code}
+                        </span>{" "}
+                        · {pt.partner_type}
+                      </p>
+                      <p className="text-[11px] text-[#6B5B6E]">{pt.phone}</p>
+                    </td>
+                    <td className="p-3.5 text-xs text-[#4A3B4D]">
+                      <p className="font-semibold">{pt.country}</p>
+                      <p className="text-[#6B5B6E]">
+                        {[pt.division, pt.district, pt.thana].filter(Boolean).join(" → ") ||
+                          "All Regions"}
+                      </p>
+                    </td>
+                    <td className="p-3.5">
+                      <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
+                        {pt.assigned_count ?? 0} Users
+                      </span>
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          pt.is_active
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200 text-slate-700"
+                        }`}
+                      >
+                        {pt.is_active ? "Active" : "Paused"}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={busyId === pt.id}
+                        onClick={() => void togglePartnerActive(pt)}
+                        className="px-3 py-1.5 rounded-lg bg-pink-50 text-[#FF4D8D] hover:bg-pink-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        {pt.is_active ? "Pause" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === pt.id}
+                        onClick={() => void deletePartner(pt)}
+                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: PACKAGES MANAGER */}
       {tab === "packages" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {packages.map((pkg) => (

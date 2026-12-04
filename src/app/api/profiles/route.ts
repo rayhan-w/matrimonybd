@@ -136,6 +136,7 @@ export async function PATCH(request: Request) {
       "country",
       "division",
       "district",
+      "thana",
       "current_city",
       "hometown",
       "education_level",

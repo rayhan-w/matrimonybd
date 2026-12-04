@@ -3,15 +3,26 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Lock, Sparkles, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Globe,
+  Lock,
+  Sparkles,
+  Upload,
+} from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import {
   BD_DISTRICTS,
   BD_DIVISIONS,
+  BD_THANAS,
   EDUCATION_LEVELS,
   MARITAL_STATUSES,
   RELIGIONS,
   type CountryRecord,
+  type PartnerRecord,
 } from "@/lib/types";
 
 export default function RegisterPage() {
@@ -21,6 +32,7 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [countries, setCountries] = useState<CountryRecord[]>([]);
+  const [matchedPartner, setMatchedPartner] = useState<PartnerRecord | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +64,7 @@ export default function RegisterPage() {
     country: "Bangladesh",
     division: "Dhaka",
     district: "Dhaka",
+    thana: "Dhanmondi",
     current_city: "Dhanmondi, Dhaka",
     hometown: "Dhaka",
 
@@ -77,6 +90,77 @@ export default function RegisterPage() {
   const update = (key: string, val: string | number) => {
     setForm((prev) => ({ ...prev, [key]: val }));
   };
+
+  const selectedCountry =
+    countries.find((c) => c.name_en === form.country) || countries[0] || null;
+
+  const availableDivisions =
+    selectedCountry && selectedCountry.divisions.length > 0
+      ? selectedCountry.divisions
+      : form.country === "Bangladesh"
+        ? [...BD_DIVISIONS]
+        : [];
+
+  const availableDistricts =
+    selectedCountry && selectedCountry.districts.length > 0
+      ? selectedCountry.districts
+      : form.country === "Bangladesh"
+        ? [...BD_DISTRICTS]
+        : [];
+
+  const availableThanas =
+    form.country === "Bangladesh" ? BD_THANAS[form.district] || [] : [];
+
+  const handleCountryChange = (nextCountryName: string) => {
+    const found = countries.find((c) => c.name_en === nextCountryName);
+    const nextDial = found?.dial_code || "+880";
+    const nextDiv =
+      found && found.divisions.length > 0
+        ? found.divisions[0]
+        : nextCountryName === "Bangladesh"
+          ? "Dhaka"
+          : "";
+    const nextDist =
+      found && found.districts.length > 0
+        ? found.districts[0]
+        : nextCountryName === "Bangladesh"
+          ? "Dhaka"
+          : "";
+    const nextThana =
+      nextCountryName === "Bangladesh"
+        ? (BD_THANAS[nextDist] && BD_THANAS[nextDist][0]) || ""
+        : "";
+
+    setForm((prev) => ({
+      ...prev,
+      country: nextCountryName,
+      phone: nextDial,
+      division: nextDiv,
+      district: nextDist,
+      thana: nextThana,
+      hometown: nextDist,
+      current_city: nextDist ? `${nextDist}, ${nextCountryName}` : nextCountryName,
+    }));
+  };
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({
+      country: form.country,
+      division: form.division,
+      district: form.district,
+      thana: form.thana,
+    });
+    fetch(`/api/partners/match?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { partner: PartnerRecord | null } | null) => {
+        if (active && data) setMatchedPartner(data.partner);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [form.country, form.division, form.district, form.thana]);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -182,6 +266,37 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-5">
           {step === 1 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2 rounded-2xl bg-pink-50/70 border border-pink-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#1F1622] flex items-center gap-1.5">
+                    <Globe className="w-4 h-4 text-[#FF4D8D]" />
+                    {lang === "bn"
+                      ? "কোন দেশ থেকে রেজিস্ট্রেশন করছেন? (Country) *"
+                      : "Select Country *"}
+                  </label>
+                  <p className="text-[11px] text-[#6B5B6E] mt-0.5">
+                    {lang === "bn"
+                      ? "দেশ সিলেক্ট করলে ওই দেশের ফোন কোড ও অঞ্চল স্বয়ংক্রিয়ভাবে সেট হবে।"
+                      : "Automatically sets the country phone code and regional divisions/cities."}
+                  </p>
+                </div>
+                <select
+                  value={form.country}
+                  onChange={(e) => handleCountryChange(e.target.value)}
+                  className="sm:w-64 rounded-xl border border-pink-300 px-3.5 py-2.5 text-sm font-semibold bg-white"
+                >
+                  {countries.length === 0 ? (
+                    <option value="Bangladesh">Bangladesh (+880)</option>
+                  ) : (
+                    countries.map((c) => (
+                      <option key={c.id} value={c.name_en}>
+                        {lang === "bn" ? `${c.name_bn} (${c.dial_code})` : `${c.name_en} (${c.dial_code})`}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
                   {lang === "bn" ? "বায়োডাটা তৈরি করছেন কে?" : "Profile Managed By"}
@@ -249,14 +364,16 @@ export default function RegisterPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                  {lang === "bn" ? "মোবাইল নম্বর *" : "Mobile Number *"}
+                  {lang === "bn"
+                    ? `মোবাইল নম্বর (${selectedCountry?.dial_code || "+880"}) *`
+                    : `Mobile Number (${selectedCountry?.dial_code || "+880"}) *`}
                 </label>
                 <input
                   type="tel"
                   required
                   value={form.phone}
                   onChange={(e) => update("phone", e.target.value)}
-                  placeholder="+88017XXXXXXXX"
+                  placeholder={selectedCountry?.phone_placeholder || "+88017XXXXXXXX"}
                   className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -356,7 +473,7 @@ export default function RegisterPage() {
                 </label>
                 <select
                   value={form.country}
-                  onChange={(e) => update("country", e.target.value)}
+                  onChange={(e) => handleCountryChange(e.target.value)}
                   className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
                 >
                   {countries.length === 0 ? (
@@ -372,38 +489,115 @@ export default function RegisterPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                  Division
+                  {form.country === "Bangladesh"
+                    ? lang === "bn"
+                      ? "বিভাগ (Division)"
+                      : "Division"
+                    : lang === "bn"
+                      ? "স্টেট / প্রদেশ (State / Region)"
+                      : "State / Region"}
                 </label>
-                <select
-                  value={form.division}
-                  onChange={(e) => update("division", e.target.value)}
-                  className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
-                >
-                  {BD_DIVISIONS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                {availableDivisions.length > 0 ? (
+                  <select
+                    value={form.division}
+                    onChange={(e) => update("division", e.target.value)}
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
+                  >
+                    {availableDivisions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={form.division}
+                    onChange={(e) => update("division", e.target.value)}
+                    placeholder="Enter State / Region"
+                    className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
-                  Home District
+                  {form.country === "Bangladesh"
+                    ? lang === "bn"
+                      ? "জেলা (District)"
+                      : "Home District"
+                    : lang === "bn"
+                      ? "শহর / জেলা (City / District)"
+                      : "City / District"}
                 </label>
-                <select
-                  value={form.district}
-                  onChange={(e) => {
-                    update("district", e.target.value);
-                    update("hometown", e.target.value);
-                  }}
-                  className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
-                >
-                  {BD_DISTRICTS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                {availableDistricts.length > 0 ? (
+                  <select
+                    value={form.district}
+                    onChange={(e) => {
+                      const nextDist = e.target.value;
+                      const nextThana =
+                        form.country === "Bangladesh" && BD_THANAS[nextDist]?.[0]
+                          ? BD_THANAS[nextDist][0]
+                          : "";
+                      setForm((prev) => ({
+                        ...prev,
+                        district: nextDist,
+                        hometown: nextDist,
+                        thana: nextThana,
+                      }));
+                    }}
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
+                  >
+                    {availableDistricts.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={form.district}
+                    onChange={(e) => {
+                      update("district", e.target.value);
+                      update("hometown", e.target.value);
+                    }}
+                    placeholder="Enter City / District"
+                    className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
+                  />
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  {form.country === "Bangladesh"
+                    ? lang === "bn"
+                      ? "থানা / উপজেলা (Thana / Upazila)"
+                      : "Thana / Upazila"
+                    : lang === "bn"
+                      ? "এলাকা / পোস্টাল এরিয়া (Area / Locality)"
+                      : "Area / Locality"}
+                </label>
+                {availableThanas.length > 0 ? (
+                  <select
+                    value={form.thana}
+                    onChange={(e) => update("thana", e.target.value)}
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
+                  >
+                    <option value="">Select Thana...</option>
+                    {availableThanas.map((th) => (
+                      <option key={th} value={th}>
+                        {th}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={form.thana}
+                    onChange={(e) => update("thana", e.target.value)}
+                    placeholder="e.g. Salt Lake / Downtown"
+                    className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
+                  />
+                )}
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
@@ -417,6 +611,24 @@ export default function RegisterPage() {
                   className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
                 />
               </div>
+
+              {matchedPartner && (
+                <div className="sm:col-span-2 rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 flex items-start gap-3">
+                  <Building2 className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-bold text-indigo-950">
+                      {lang === "bn"
+                        ? "অটো-অ্যাসাইনড লোকাল পার্টনার:"
+                        : "Auto-Assigned Local Coordinator:"}{" "}
+                      {matchedPartner.name}
+                    </p>
+                    <p className="text-indigo-700 mt-0.5">
+                      {matchedPartner.partner_type} ({matchedPartner.partner_code}) ·{" "}
+                      {matchedPartner.phone}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

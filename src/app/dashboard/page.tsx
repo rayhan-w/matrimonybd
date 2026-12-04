@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   BadgeCheck,
+  Building2,
   Check,
   Coins,
   Heart,
@@ -391,6 +392,33 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+      {myProfile?.assigned_partner && (
+        <div className="rounded-2xl bg-indigo-50/80 border border-indigo-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-indigo-950">
+                {lang === "bn" ? "আপনার আঞ্চলিক কো-অর্ডিনেটর:" : "Your Assigned Local Partner:"}{" "}
+                {myProfile.assigned_partner.name} ({myProfile.assigned_partner.partner_type})
+              </p>
+              <p className="text-[11px] text-indigo-700">
+                Code: {myProfile.assigned_partner.partner_code} ·{" "}
+                {myProfile.assigned_partner.phone}
+                {myProfile.assigned_partner.email
+                  ? ` · ${myProfile.assigned_partner.email}`
+                  : ""}
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-white text-indigo-700 border border-indigo-200 self-start sm:self-center">
+            {myProfile.thana ? `${myProfile.thana}, ` : ""}
+            {myProfile.district}, {myProfile.country}
+          </span>
+        </div>
+      )}
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-pink-100 pb-3">

@@ -416,7 +416,7 @@ function ProfileDetailContent() {
               <InfoRow label={t.labels.location} value={profile.current_city} />
               <InfoRow
                 label={t.labels.hometown}
-                value={`${profile.hometown}, ${profile.division}`}
+                value={`${profile.thana ? `${profile.thana}, ` : ""}${profile.hometown}, ${profile.division}`}
               />
             </dl>
           </section>
