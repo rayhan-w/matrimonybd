@@ -409,8 +409,8 @@ function BrowseProfilesContent() {
         </aside>
 
         {/* Results Grid */}
-        <div className="lg:col-span-9 space-y-4">
-          <div className="flex items-center justify-between bg-white border border-pink-100 rounded-xl px-4 py-2.5 text-sm">
+        <div className="lg:col-span-9 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-pink-100 rounded-xl px-4 py-2.5 text-sm">
             <span className="font-semibold text-[#1F1622]">
               {profiles.length} {t.browse.resultsFound}
             </span>

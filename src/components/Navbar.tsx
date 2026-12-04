@@ -27,14 +27,14 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-pink-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-          <div className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center text-white shadow-md shadow-pink-500/20 group-hover:scale-105 transition-transform">
-            <Heart className="w-5 h-5 fill-white" />
+        <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0 group">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl brand-gradient flex items-center justify-center text-white shadow-md shadow-pink-500/20 group-hover:scale-105 transition-transform shrink-0">
+            <Heart className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
           </div>
-          <div className="leading-tight">
-            <span className="font-bold text-lg tracking-tight text-[#1F1622] block">
+          <div className="leading-tight min-w-0">
+            <span className="font-bold text-base sm:text-lg tracking-tight text-[#1F1622] block truncate">
               {t.brandName}
             </span>
             <span className="text-[10px] font-medium text-[#FF4D8D] hidden sm:block">
@@ -44,7 +44,7 @@ export function Navbar() {
         </Link>
 
         {/* Desktop Links */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden lg:flex items-center gap-1">
           {navLinks.map((item) => {
             const active = pathname === item.href;
             return (
@@ -113,7 +113,7 @@ export function Navbar() {
           </div>
 
           {user ? (
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2">
               <Link
                 href="/packages"
                 title="Credits Remaining"
@@ -145,7 +145,7 @@ export function Navbar() {
               </button>
             </div>
           ) : (
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2">
               <Link
                 href="/auth"
                 className="px-3.5 py-2 rounded-xl text-sm font-semibold text-[#1F1622] hover:bg-pink-50 transition-colors"
@@ -166,7 +166,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden p-2 rounded-lg text-[#1F1622] hover:bg-pink-50"
+            className="lg:hidden p-2 rounded-lg text-[#1F1622] hover:bg-pink-50 cursor-pointer"
             aria-label="Toggle Menu"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -174,9 +174,9 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile / Tablet Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-pink-100 bg-white px-4 py-4 space-y-2">
+        <div className="lg:hidden border-t border-pink-100 bg-white px-4 py-4 space-y-2 max-h-[calc(100vh-4rem)] overflow-y-auto">
           {navLinks.map((item) => (
             <Link
               key={item.href}

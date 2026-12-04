@@ -500,7 +500,7 @@ export default function AdminPage() {
 
       {/* KPI Cards */}
       {stats && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           <KpiCard
             label={lang === "bn" ? "মোট প্রোফাইল" : "Total Biodatas"}
             value={`${stats.totalProfiles}`}
@@ -616,8 +616,9 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <div className="card-elevated rounded-2xl overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
+          <div className="card-elevated rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[740px] text-left text-xs sm:text-sm">
               <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
                 <tr>
                   <th className="p-3.5 font-bold">Biodata</th>
@@ -778,6 +779,7 @@ export default function AdminPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -1017,8 +1019,9 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="lg:col-span-8 card-elevated rounded-2xl overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
+          <div className="lg:col-span-8 min-w-0 card-elevated rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
               <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
                 <tr>
                   <th className="p-3.5 font-bold">Country (EN / বাংলা)</th>
@@ -1075,6 +1078,7 @@ export default function AdminPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -1213,8 +1217,9 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="lg:col-span-8 card-elevated rounded-2xl overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
+          <div className="lg:col-span-8 min-w-0 card-elevated rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
               <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
                 <tr>
                   <th className="p-3.5 font-bold">Partner & Type</th>
@@ -1282,6 +1287,7 @@ export default function AdminPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -1302,41 +1308,43 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 4: TRANSACTIONS */}
+      {/* TAB 6: TRANSACTIONS */}
       {tab === "transactions" && (
-        <div className="card-elevated rounded-2xl overflow-x-auto">
+        <div className="card-elevated rounded-2xl overflow-hidden">
           {transactions.length === 0 ? (
             <div className="p-10 text-center text-sm text-[#6B5B6E]">
               No package purchases recorded yet.
             </div>
           ) : (
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
-                <tr>
-                  <th className="p-3.5 font-bold">Trx ID</th>
-                  <th className="p-3.5 font-bold">Member</th>
-                  <th className="p-3.5 font-bold">Package</th>
-                  <th className="p-3.5 font-bold">Method</th>
-                  <th className="p-3.5 font-bold">Amount</th>
-                  <th className="p-3.5 font-bold">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-pink-100">
-                {transactions.map((t) => (
-                  <tr key={t.id}>
-                    <td className="p-3.5 font-mono font-bold text-[#1F1622]">{t.trx_id}</td>
-                    <td className="p-3.5">
-                      <p className="font-semibold text-[#1F1622]">{t.email}</p>
-                      <p className="text-xs text-[#6B5B6E]">{t.phone}</p>
-                    </td>
-                    <td className="p-3.5 font-semibold">{t.package_name}</td>
-                    <td className="p-3.5">{t.payment_method}</td>
-                    <td className="p-3.5 font-bold text-emerald-700">৳{t.amount_bdt}</td>
-                    <td className="p-3.5 text-xs text-[#6B5B6E]">{t.created_at}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs sm:text-sm">
+                <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
+                  <tr>
+                    <th className="p-3.5 font-bold">Trx ID</th>
+                    <th className="p-3.5 font-bold">Member</th>
+                    <th className="p-3.5 font-bold">Package</th>
+                    <th className="p-3.5 font-bold">Method</th>
+                    <th className="p-3.5 font-bold">Amount</th>
+                    <th className="p-3.5 font-bold">Date</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-pink-100">
+                  {transactions.map((t) => (
+                    <tr key={t.id}>
+                      <td className="p-3.5 font-mono font-bold text-[#1F1622]">{t.trx_id}</td>
+                      <td className="p-3.5">
+                        <p className="font-semibold text-[#1F1622]">{t.email}</p>
+                        <p className="text-xs text-[#6B5B6E]">{t.phone}</p>
+                      </td>
+                      <td className="p-3.5 font-semibold">{t.package_name}</td>
+                      <td className="p-3.5">{t.payment_method}</td>
+                      <td className="p-3.5 font-bold text-emerald-700">৳{t.amount_bdt}</td>
+                      <td className="p-3.5 text-xs text-[#6B5B6E]">{t.created_at}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}

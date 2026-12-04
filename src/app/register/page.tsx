@@ -822,7 +822,7 @@ export default function RegisterPage() {
           )}
 
           {/* Step Navigation */}
-          <div className="flex items-center justify-between pt-4 border-t border-pink-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-pink-100">
             {step > 1 ? (
               <button
                 type="button"

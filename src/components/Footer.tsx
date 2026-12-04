@@ -9,7 +9,7 @@ export function Footer() {
 
   return (
     <footer className="bg-[#1F1622] text-pink-100/80 border-t border-pink-950/40 mt-auto">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
         <div className="md:col-span-1 space-y-3">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg brand-gradient flex items-center justify-center text-white">
@@ -81,9 +81,9 @@ export function Footer() {
             <Phone className="w-4 h-4 text-[#FF4D8D] shrink-0" />
             <span>{t.footer.helpline}</span>
           </p>
-          <p className="flex items-center gap-2">
+          <p className="flex items-center gap-2 min-w-0">
             <Mail className="w-4 h-4 text-[#FF4D8D] shrink-0" />
-            <span>support@matrimonybd.example</span>
+            <span className="break-all">support@matrimonybd.example</span>
           </p>
         </div>
       </div>

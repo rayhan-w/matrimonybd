@@ -300,38 +300,38 @@ export default function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
       {/* Top Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="card-elevated rounded-2xl p-5 flex items-center justify-between">
-          <div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="card-elevated rounded-2xl p-5 flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-[#6B5B6E]">
               {myProfile?.biodata_code || "My Account"}
             </p>
-            <h1 className="text-lg font-extrabold text-[#1F1622]">
+            <h1 className="text-lg font-extrabold text-[#1F1622] truncate">
               {myProfile?.full_name || user.email}
             </h1>
-            <p className="text-xs text-[#6B5B6E] mt-0.5">
+            <p className="text-xs text-[#6B5B6E] mt-0.5 truncate">
               {myProfile?.profession} · {myProfile?.district}
             </p>
           </div>
           {myProfile && (
             <Link
               href={`/profiles/${myProfile.id}`}
-              className="px-3 py-1.5 rounded-xl bg-pink-50 text-[#FF4D8D] text-xs font-bold"
+              className="px-3 py-1.5 rounded-xl bg-pink-50 text-[#FF4D8D] text-xs font-bold shrink-0"
             >
               Preview
             </Link>
           )}
         </div>
 
-        <div className="card-elevated rounded-2xl p-5 flex items-center justify-between">
-          <div>
+        <div className="card-elevated rounded-2xl p-5 flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-[#6B5B6E]">
               {lang === "bn" ? "মেম্বারশিপ ও ক্রেডিট" : "Membership Credits"}
             </p>
-            <p className="text-lg font-extrabold text-[#1F1622] mt-0.5">
+            <p className="text-base sm:text-lg font-extrabold text-[#1F1622] mt-0.5">
               {user.interests_remaining} Interests · {user.contacts_remaining} Contacts
             </p>
-            <p className="text-xs text-emerald-700 font-semibold">
+            <p className="text-xs text-emerald-700 font-semibold truncate">
               {user.package_name_en
                 ? lang === "bn"
                   ? user.package_name_bn
@@ -341,14 +341,14 @@ export default function DashboardPage() {
           </div>
           <Link
             href="/packages"
-            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold text-white brand-gradient"
+            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold text-white brand-gradient shrink-0"
           >
             <Coins className="w-3.5 h-3.5" />
             Upgrade
           </Link>
         </div>
 
-        <div className="card-elevated rounded-2xl p-5 flex items-center justify-between">
+        <div className="card-elevated rounded-2xl p-5 flex items-center justify-between gap-3 min-w-0 md:col-span-2 lg:col-span-1">
           <div>
             <p className="text-xs font-semibold text-[#6B5B6E]">
               {lang === "bn" ? "ভেরিফিকেশন স্ট্যাটাস" : "Verification Badges"}
@@ -593,7 +593,7 @@ export default function DashboardPage() {
       {/* TAB: MESSAGES */}
       {tab === "messages" && (
         <div className="card-elevated rounded-3xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[420px]">
-          <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-pink-100 p-4 space-y-2 bg-pink-50/30">
+          <div className="md:col-span-4 min-w-0 border-b md:border-b-0 md:border-r border-pink-100 p-4 space-y-2 bg-pink-50/30">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B5B6E] px-2">
               Conversations
             </h3>
@@ -626,14 +626,14 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="md:col-span-8 flex flex-col justify-between p-4 sm:p-6">
+          <div className="md:col-span-8 min-w-0 flex flex-col justify-between p-4 sm:p-6">
             <div className="space-y-3 overflow-y-auto max-h-80 pr-1">
               {thread.map((m) => {
                 const mine = m.sender_user_id === user.id;
                 return (
                   <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
+                      className={`max-w-[85%] sm:max-w-[80%] break-words rounded-2xl px-4 py-2.5 text-sm ${
                         mine
                           ? "bg-[#FF4D8D] text-white"
                           : "bg-pink-50 text-[#1F1622] border border-pink-100"

@@ -225,9 +225,9 @@ function ProfileDetailContent() {
       )}
 
       {/* Top Hero Card */}
-      <div className="card-elevated rounded-3xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
-        <div className="md:col-span-4">
-          <div className="relative h-72 w-full rounded-2xl overflow-hidden border border-pink-100 bg-pink-50">
+      <div className="card-elevated rounded-3xl p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-7 items-center">
+        <div className="md:col-span-4 min-w-0">
+          <div className="relative h-64 sm:h-72 w-full rounded-2xl overflow-hidden border border-pink-100 bg-pink-50">
             <ProfileAvatar
               gender={profile.gender}
               variant={profile.avatar_variant}
@@ -245,7 +245,7 @@ function ProfileDetailContent() {
           )}
         </div>
 
-        <div className="md:col-span-8 space-y-4">
+        <div className="md:col-span-8 space-y-4 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 rounded-full bg-pink-50 border border-pink-200 text-xs font-bold text-[#FF4D8D]">
               {t.profileDetail.biodataId}: {profile.biodata_code}
@@ -395,7 +395,7 @@ function ProfileDetailContent() {
 
       {/* Main Details Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-6 min-w-0">
           {/* Personal Information */}
           <section className="card-elevated rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-bold text-[#1F1622] flex items-center gap-2">
@@ -472,7 +472,7 @@ function ProfileDetailContent() {
         </div>
 
         {/* Right Sidebar: Verification & Direct Contact */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-6 min-w-0">
           {/* Verification Status */}
           <div className="card-elevated rounded-2xl p-6 space-y-4">
             <h3 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
@@ -570,9 +570,9 @@ function ProfileDetailContent() {
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-pink-50/40 rounded-xl px-3.5 py-2.5 border border-pink-100/70">
+    <div className="bg-pink-50/40 rounded-xl px-3.5 py-2.5 border border-pink-100/70 min-w-0">
       <dt className="text-xs text-[#6B5B6E] font-medium">{label}</dt>
-      <dd className="text-sm font-semibold text-[#1F1622] mt-0.5">{value}</dd>
+      <dd className="text-sm font-semibold text-[#1F1622] mt-0.5 break-words">{value}</dd>
     </div>
   );
 }

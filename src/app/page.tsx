@@ -98,35 +98,35 @@ export default function HomePage() {
               <span>{t.hero.badge}</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#1F1622] leading-[1.18]">
+            <h1 className="heading-hero font-extrabold tracking-tight text-[#1F1622]">
               {t.hero.titlePrefix}{" "}
               <span className="text-[#FF4D8D]">{t.hero.titleHighlight}</span>{" "}
               {t.hero.titleSuffix}
             </h1>
 
-            <p className="text-base sm:text-lg text-[#5C4B5E] max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-lg text-[#5C4B5E] max-w-2xl leading-relaxed">
               {t.hero.subtitle}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold text-white brand-gradient brand-gradient-hover shadow-lg shadow-pink-500/25 transition-all"
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold text-white brand-gradient brand-gradient-hover shadow-lg shadow-pink-500/25 transition-all"
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-4 h-4 shrink-0" />
                 {t.hero.ctaCreate}
               </Link>
               <Link
                 href="/profiles"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold bg-white border border-pink-200 text-[#1F1622] hover:border-[#FF4D8D] hover:text-[#FF4D8D] transition-all shadow-sm"
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold bg-white border border-pink-200 text-[#1F1622] hover:border-[#FF4D8D] hover:text-[#FF4D8D] transition-all shadow-sm"
               >
                 {t.hero.ctaBrowse}
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </Link>
             </div>
 
             {/* Trust Stat Chips */}
-            <div className="grid grid-cols-3 gap-3 pt-3 max-w-xl">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-3 max-w-xl">
               <div className="bg-white/80 backdrop-blur-sm border border-pink-100 rounded-2xl p-3">
                 <div className="flex items-center gap-1.5 text-emerald-600 font-bold text-sm sm:text-base">
                   <BadgeCheck className="w-4 h-4 shrink-0" />
@@ -158,14 +158,14 @@ export default function HomePage() {
           </div>
 
           {/* Right Quick Partner Search Card */}
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 min-w-0">
             <form
               onSubmit={handleQuickSearch}
-              className="card-elevated rounded-3xl p-6 sm:p-7 space-y-4"
+              className="card-elevated rounded-3xl p-5 sm:p-7 space-y-4"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-[#1F1622] flex items-center gap-2">
-                  <Search className="w-5 h-5 text-[#FF4D8D]" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-[#1F1622] flex items-center gap-2">
+                  <Search className="w-5 h-5 text-[#FF4D8D] shrink-0" />
                   {t.quickSearch.title}
                 </h2>
                 <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-pink-50 text-[#FF4D8D]">
@@ -184,7 +184,7 @@ export default function HomePage() {
                       key={g}
                       type="button"
                       onClick={() => setGender(g)}
-                      className={`py-2.5 px-3 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
+                      className={`py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${
                         gender === g
                           ? "bg-[#FF4D8D] text-white border-[#FF4D8D] shadow-sm"
                           : "bg-pink-50/40 text-[#4A3B4D] border-pink-200 hover:border-[#FF4D8D]"
@@ -197,7 +197,7 @@ export default function HomePage() {
               </div>
 
               {/* Age Range */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
                     {t.quickSearch.ageFrom}
@@ -430,7 +430,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
             {packages.map((pkg) => (
               <div
                 key={pkg.id}

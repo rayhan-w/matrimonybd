@@ -127,13 +127,13 @@ export function ProfileCard({ profile, onShortlistChange }: ProfileCardProps) {
       </div>
 
       {/* Content */}
-      <div className="p-4 flex-1 flex flex-col">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-base text-[#1F1622] line-clamp-1">
+      <div className="p-4 flex-1 flex flex-col min-w-0">
+        <div className="flex items-start justify-between gap-2 min-w-0">
+          <div className="min-w-0">
+            <h3 className="font-bold text-base text-[#1F1622] truncate">
               {profile.full_name}
             </h3>
-            <p className="text-xs text-[#6B5B6E] mt-0.5">
+            <p className="text-xs text-[#6B5B6E] mt-0.5 truncate">
               {profile.age} {t.featured.years} · {profile.height} · {profile.marital_status}
             </p>
           </div>
@@ -145,16 +145,16 @@ export function ProfileCard({ profile, onShortlistChange }: ProfileCardProps) {
           )}
         </div>
 
-        <div className="mt-3 space-y-1.5 text-xs text-[#4A3B4D]">
-          <div className="flex items-center gap-2">
+        <div className="mt-3 space-y-1.5 text-xs text-[#4A3B4D] min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <Briefcase className="w-3.5 h-3.5 text-[#FF4D8D] shrink-0" />
             <span className="truncate">{profile.profession}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <GraduationCap className="w-3.5 h-3.5 text-[#FF4D8D] shrink-0" />
             <span className="truncate">{profile.education_detail}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <MapPin className="w-3.5 h-3.5 text-[#FF4D8D] shrink-0" />
             <span className="truncate">
               {profile.current_city} ({lang === "bn" ? "বাড়ি:" : "Home:"} {profile.hometown})

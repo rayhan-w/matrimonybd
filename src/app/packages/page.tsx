@@ -119,7 +119,7 @@ function PackagesContent() {
       )}
 
       {/* 5 Package Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 items-stretch">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5 items-stretch">
         {packages.map((pkg) => {
           const features = lang === "bn" ? pkg.features_bn : pkg.features_en;
           return (
@@ -127,7 +127,7 @@ function PackagesContent() {
               key={pkg.id}
               className={`rounded-3xl p-6 flex flex-col justify-between transition-all ${
                 pkg.is_popular
-                  ? "bg-[#1F1622] text-white shadow-2xl ring-2 ring-[#FF4D8D] lg:-translate-y-2"
+                  ? "bg-[#1F1622] text-white shadow-2xl ring-2 ring-[#FF4D8D] xl:-translate-y-2"
                   : "card-elevated text-[#1F1622]"
               }`}
             >
@@ -204,8 +204,8 @@ function PackagesContent() {
 
       {/* Checkout Modal */}
       {selectedPkg && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl border border-pink-100">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl border border-pink-100">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1F1622]">
                 {lang === "bn" ? "প্যাকেজ পেমেন্ট সম্পন্ন করুন" : "Complete Package Checkout"}
