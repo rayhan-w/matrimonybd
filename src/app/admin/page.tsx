@@ -12,17 +12,21 @@ import {
   ExternalLink,
   Globe,
   Package,
+  Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   ScanFace,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
   Users,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import type { FaqEntry, SiteSettings } from "@/lib/site-settings";
 import type {
   CountryRecord,
   PackageRecord,
@@ -37,7 +41,8 @@ type AdminTab =
   | "countries"
   | "partners"
   | "packages"
-  | "transactions";
+  | "transactions"
+  | "settings";
 
 interface AdminProfileItem extends ProfileRecord {
   email: string;
@@ -81,13 +86,14 @@ interface AdminTransaction {
 }
 
 export default function AdminPage() {
-  const { lang, user, authLoading, refreshSession } = useApp();
+  const { lang, user, authLoading, refreshSession, settings, refreshSettings } = useApp();
   const [tab, setTab] = useState<AdminTab>("profiles");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [profiles, setProfiles] = useState<AdminProfileItem[]>([]);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
   const [countries, setCountries] = useState<CountryRecord[]>([]);
   const [partners, setPartners] = useState<PartnerRecord[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "featured" | "suspended" | "unverified">(
@@ -135,6 +141,7 @@ export default function AdminPage() {
         packages: PackageRecord[];
         countries: CountryRecord[];
         partners: PartnerRecord[];
+        settings?: SiteSettings;
         transactions: AdminTransaction[];
       };
       setStats(data.stats);
@@ -142,6 +149,7 @@ export default function AdminPage() {
       setPackages(data.packages);
       setCountries(data.countries || []);
       setPartners(data.partners || []);
+      if (data.settings) setSiteSettings(data.settings);
       setTransactions(data.transactions);
     }
   }, []);
@@ -159,6 +167,7 @@ export default function AdminPage() {
             packages: PackageRecord[];
             countries: CountryRecord[];
             partners: PartnerRecord[];
+            settings?: SiteSettings;
             transactions: AdminTransaction[];
           } | null
         ) => {
@@ -168,6 +177,7 @@ export default function AdminPage() {
           setPackages(data.packages);
           setCountries(data.countries || []);
           setPartners(data.partners || []);
+          if (data.settings) setSiteSettings(data.settings);
           setTransactions(data.transactions);
         }
       )
@@ -554,6 +564,11 @@ export default function AdminPage() {
               id: "transactions",
               label: lang === "bn" ? "পেমেন্ট হিস্ট্রি" : "Transactions",
               icon: CreditCard,
+            },
+            {
+              id: "settings",
+              label: lang === "bn" ? "ব্র্যান্ডিং ও সাইট সেটিংস" : "Site Branding & CMS",
+              icon: Palette,
             },
           ] as const
         ).map((item) => {
@@ -1348,6 +1363,20 @@ export default function AdminPage() {
           )}
         </div>
       )}
+
+      {/* TAB 7: SITE BRANDING & CMS */}
+      {tab === "settings" && (
+        <SiteSettingsEditor
+          key={JSON.stringify(siteSettings || settings)}
+          initialSettings={siteSettings || settings}
+          lang={lang}
+          onSaved={async (msg) => {
+            await Promise.all([refreshSettings(), reloadOverview()]);
+            setNotice(msg);
+          }}
+          onError={(msg) => setNotice(msg)}
+        />
+      )}
     </div>
   );
 }
@@ -1468,6 +1497,767 @@ function PackageEditorCard({
       >
         {saving ? "Saving..." : "Update Package"}
       </button>
+    </form>
+  );
+}
+
+const COLOR_PRESETS = [
+  { label: "Rose Pink (Default)", primary: "#FF4D8D", dark: "#E63977" },
+  { label: "Royal Crimson", primary: "#E11D48", dark: "#9F1239" },
+  { label: "Emerald Green", primary: "#10B981", dark: "#047857" },
+  { label: "Deep Violet", primary: "#8B5CF6", dark: "#6D28D9" },
+  { label: "Ocean Blue", primary: "#2563EB", dark: "#1D4ED8" },
+];
+
+function SiteSettingsEditor({
+  initialSettings,
+  lang,
+  onSaved,
+  onError,
+}: {
+  initialSettings: SiteSettings;
+  lang: "en" | "bn";
+  onSaved: (msg: string) => Promise<void>;
+  onError: (msg: string) => void;
+}) {
+  const [form, setForm] = useState<SiteSettings>(initialSettings);
+  const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  const updateField = <K extends keyof SiteSettings>(key: K, value: SiteSettings[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) {
+      onError(
+        lang === "bn"
+          ? "লোগো ফাইলটি ৫০০ KB এর কম হতে হবে।"
+          : "Logo image must be under 500 KB (or paste an image URL)."
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateField("logo_url", reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const updateFaq = (index: number, patch: Partial<FaqEntry>) => {
+    setForm((prev) => ({
+      ...prev,
+      faqs: prev.faqs.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const addFaq = () => {
+    setForm((prev) => ({
+      ...prev,
+      faqs: [
+        ...prev.faqs,
+        {
+          q_en: "New question?",
+          a_en: "Answer in English.",
+          q_bn: "নতুন প্রশ্ন?",
+          a_bn: "বাংলায় উত্তর।",
+        },
+      ],
+    }));
+  };
+
+  const removeFaq = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      faqs: prev.faqs.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        onError(data.error || "Failed to save site settings");
+        return;
+      }
+      await onSaved(
+        lang === "bn"
+          ? "সাইটের লোগো, নাম, রঙ ও তথ্য সফলভাবে সেভ হয়েছে!"
+          : "Site branding, logo, colors, and content updated!"
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setResetting(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset" }),
+      });
+      if (!res.ok) {
+        onError("Failed to reset settings");
+        return;
+      }
+      await onSaved(
+        lang === "bn" ? "ডিফল্ট ব্র্যান্ডিং ফিরিয়ে আনা হয়েছে।" : "Restored default branding & content."
+      );
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const inputCls =
+    "w-full rounded-xl border border-pink-200 bg-white px-3 py-2 text-sm text-[#1F1622] focus:outline-none focus:border-[#FF4D8D]";
+  const labelCls = "block text-xs font-semibold text-[#5C4B5E] mb-1";
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Top Action Bar */}
+      <div className="card-elevated rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base sm:text-lg font-extrabold text-[#1F1622]">
+            {lang === "bn"
+              ? "সম্পূর্ণ সাইট কাস্টমাইজেশন (CMS)"
+              : "Full Site Branding & Content Control"}
+          </h2>
+          <p className="text-xs text-[#6B5B6E]">
+            {lang === "bn"
+              ? "এখান থেকে লোগো, সাইটের নাম, ট্যাগলাইন, রঙ, হোমপেজ লেখা, অফিস ঠিকানা ও FAQ পরিবর্তন করুন।"
+              : "Change the logo, website name, taglines, theme colors, homepage hero, office contact, and FAQs live."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={resetting || saving}
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-pink-200 bg-white text-[#5C4B5E] hover:bg-pink-50 cursor-pointer disabled:opacity-60"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            {resetting ? "Resetting..." : lang === "bn" ? "ডিফল্ট রিসেট" : "Reset Default"}
+          </button>
+          <button
+            type="submit"
+            disabled={saving || resetting}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white brand-gradient cursor-pointer disabled:opacity-60"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {saving
+              ? lang === "bn"
+                ? "সেভ হচ্ছে..."
+                : "Saving..."
+              : lang === "bn"
+              ? "সব পরিবর্তন সেভ করুন"
+              : "Save All Changes"}
+          </button>
+        </div>
+      </div>
+
+      {/* 1. Brand Identity, Logo & Theme Colors */}
+      <div className="card-elevated rounded-2xl p-5 sm:p-6 space-y-5">
+        <h3 className="text-sm sm:text-base font-extrabold text-[#1F1622] border-b border-pink-100 pb-2.5">
+          {lang === "bn"
+            ? "১. লোগো, সাইটের নাম ও থিম কালার"
+            : "1. Logo, Brand Name & Theme Colors"}
+        </h3>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          {/* Logo upload + preview */}
+          <div className="rounded-xl border border-pink-100 bg-pink-50/40 p-4 space-y-3">
+            <label className={labelCls}>
+              {lang === "bn" ? "সাইট লোগো প্রিভিউ ও আপলোড" : "Logo Preview & Upload"}
+            </label>
+            <div className="flex items-center gap-3">
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center border border-pink-200 bg-white overflow-hidden shrink-0"
+                style={
+                  !form.logo_url
+                    ? {
+                        background: `linear-gradient(135deg, ${form.primary_color}, ${form.primary_dark_color})`,
+                      }
+                    : undefined
+                }
+              >
+                {form.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={form.logo_url}
+                    alt="Brand logo preview"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <Sparkles className="w-5 h-5 text-white" />
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-pink-200 bg-white text-[#1F1622] hover:border-[#FF4D8D] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#FF4D8D]" />
+                  {lang === "bn" ? "লোগো আপলোড" : "Upload Logo"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleLogoFile}
+                    className="hidden"
+                  />
+                </label>
+                {form.logo_url && (
+                  <button
+                    type="button"
+                    onClick={() => updateField("logo_url", "")}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 cursor-pointer"
+                  >
+                    {lang === "bn" ? "মুছুন" : "Clear"}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>
+                {lang === "bn" ? "অথবা লোগো ইমেজ URL দিন" : "Or paste Logo Image URL"}
+              </label>
+              <input
+                type="text"
+                value={form.logo_url}
+                onChange={(e) => updateField("logo_url", e.target.value)}
+                placeholder="https://... or upload image (<500KB)"
+                className={inputCls}
+              />
+            </div>
+          </div>
+
+          {/* Brand Name & Tagline */}
+          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={labelCls}>Brand Name (English)</label>
+              <input
+                type="text"
+                value={form.brand_name_en}
+                onChange={(e) => updateField("brand_name_en", e.target.value)}
+                className={inputCls}
+                required
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Brand Name (বাংলা)</label>
+              <input
+                type="text"
+                value={form.brand_name_bn}
+                onChange={(e) => updateField("brand_name_bn", e.target.value)}
+                className={inputCls}
+                required
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Tagline (English)</label>
+              <input
+                type="text"
+                value={form.brand_tagline_en}
+                onChange={(e) => updateField("brand_tagline_en", e.target.value)}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Tagline (বাংলা)</label>
+              <input
+                type="text"
+                value={form.brand_tagline_bn}
+                onChange={(e) => updateField("brand_tagline_bn", e.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            {/* Color pickers + Presets */}
+            <div className="sm:col-span-2 pt-2 border-t border-pink-100 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Primary Theme Color</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={form.primary_color}
+                      onChange={(e) => updateField("primary_color", e.target.value)}
+                      className="w-10 h-10 rounded-lg border border-pink-200 cursor-pointer bg-white p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={form.primary_color}
+                      onChange={(e) => updateField("primary_color", e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Gradient / Dark Accent Color</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={form.primary_dark_color}
+                      onChange={(e) => updateField("primary_dark_color", e.target.value)}
+                      className="w-10 h-10 rounded-lg border border-pink-200 cursor-pointer bg-white p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={form.primary_dark_color}
+                      onChange={(e) => updateField("primary_dark_color", e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-[#6B5B6E]">Quick Presets:</span>
+                {COLOR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      updateField("primary_color", preset.primary);
+                      updateField("primary_dark_color", preset.dark);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-pink-200 bg-white text-[11px] font-semibold text-[#4A3B4D] hover:border-[#FF4D8D] cursor-pointer"
+                  >
+                    <span
+                      className="w-3 h-3 rounded-full"
+                      style={{ background: preset.primary }}
+                    />
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Homepage Hero & Stats */}
+      <div className="card-elevated rounded-2xl p-5 sm:p-6 space-y-5">
+        <h3 className="text-sm sm:text-base font-extrabold text-[#1F1622] border-b border-pink-100 pb-2.5">
+          {lang === "bn" ? "২. হোমপেজ হিরো টেক্সট ও পরিসংখ্যান" : "2. Homepage Hero & Trust Stats"}
+        </h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Hero Badge (EN)</label>
+            <input
+              type="text"
+              value={form.hero_badge_en}
+              onChange={(e) => updateField("hero_badge_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Hero Badge (BN)</label>
+            <input
+              type="text"
+              value={form.hero_badge_bn}
+              onChange={(e) => updateField("hero_badge_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Hero Title Prefix (EN)</label>
+            <input
+              type="text"
+              value={form.hero_title_prefix_en}
+              onChange={(e) => updateField("hero_title_prefix_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Hero Title Prefix (BN)</label>
+            <input
+              type="text"
+              value={form.hero_title_prefix_bn}
+              onChange={(e) => updateField("hero_title_prefix_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Hero Title Highlighted Words (EN)</label>
+            <input
+              type="text"
+              value={form.hero_title_highlight_en}
+              onChange={(e) => updateField("hero_title_highlight_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Hero Title Highlighted Words (BN)</label>
+            <input
+              type="text"
+              value={form.hero_title_highlight_bn}
+              onChange={(e) => updateField("hero_title_highlight_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Hero Title Suffix (EN)</label>
+            <input
+              type="text"
+              value={form.hero_title_suffix_en}
+              onChange={(e) => updateField("hero_title_suffix_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Hero Title Suffix (BN)</label>
+            <input
+              type="text"
+              value={form.hero_title_suffix_bn}
+              onChange={(e) => updateField("hero_title_suffix_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Hero Subtitle (EN)</label>
+            <textarea
+              rows={2}
+              value={form.hero_subtitle_en}
+              onChange={(e) => updateField("hero_subtitle_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Hero Subtitle (BN)</label>
+            <textarea
+              rows={2}
+              value={form.hero_subtitle_bn}
+              onChange={(e) => updateField("hero_subtitle_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Primary CTA Button (EN)</label>
+            <input
+              type="text"
+              value={form.hero_cta_create_en}
+              onChange={(e) => updateField("hero_cta_create_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Primary CTA Button (BN)</label>
+            <input
+              type="text"
+              value={form.hero_cta_create_bn}
+              onChange={(e) => updateField("hero_cta_create_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Secondary CTA Button (EN)</label>
+            <input
+              type="text"
+              value={form.hero_cta_browse_en}
+              onChange={(e) => updateField("hero_cta_browse_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Secondary CTA Button (BN)</label>
+            <input
+              type="text"
+              value={form.hero_cta_browse_bn}
+              onChange={(e) => updateField("hero_cta_browse_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+        </div>
+
+        {/* 3 Trust Stat Chips */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-pink-100">
+          <div className="rounded-xl border border-pink-100 p-3 space-y-2 bg-pink-50/30">
+            <label className={labelCls}>Stat Chip 1 Title</label>
+            <input
+              type="text"
+              value={form.stat_1_title}
+              onChange={(e) => updateField("stat_1_title", e.target.value)}
+              className={inputCls}
+            />
+            <label className={labelCls}>Subtitle (EN)</label>
+            <input
+              type="text"
+              value={form.stat_1_sub_en}
+              onChange={(e) => updateField("stat_1_sub_en", e.target.value)}
+              className={inputCls}
+            />
+            <label className={labelCls}>Subtitle (BN)</label>
+            <input
+              type="text"
+              value={form.stat_1_sub_bn}
+              onChange={(e) => updateField("stat_1_sub_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div className="rounded-xl border border-pink-100 p-3 space-y-2 bg-pink-50/30">
+            <label className={labelCls}>Stat Chip 2 Title</label>
+            <input
+              type="text"
+              value={form.stat_2_title}
+              onChange={(e) => updateField("stat_2_title", e.target.value)}
+              className={inputCls}
+            />
+            <label className={labelCls}>Subtitle (EN)</label>
+            <input
+              type="text"
+              value={form.stat_2_sub_en}
+              onChange={(e) => updateField("stat_2_sub_en", e.target.value)}
+              className={inputCls}
+            />
+            <label className={labelCls}>Subtitle (BN)</label>
+            <input
+              type="text"
+              value={form.stat_2_sub_bn}
+              onChange={(e) => updateField("stat_2_sub_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+
+          <div className="rounded-xl border border-pink-100 p-3 space-y-2 bg-pink-50/30">
+            <label className={labelCls}>Stat Chip 3 Title</label>
+            <input
+              type="text"
+              value={form.stat_3_title}
+              onChange={(e) => updateField("stat_3_title", e.target.value)}
+              className={inputCls}
+            />
+            <label className={labelCls}>Subtitle (EN)</label>
+            <input
+              type="text"
+              value={form.stat_3_sub_en}
+              onChange={(e) => updateField("stat_3_sub_en", e.target.value)}
+              className={inputCls}
+            />
+            <label className={labelCls}>Subtitle (BN)</label>
+            <input
+              type="text"
+              value={form.stat_3_sub_bn}
+              onChange={(e) => updateField("stat_3_sub_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Office Contact, Footer & Social Links */}
+      <div className="card-elevated rounded-2xl p-5 sm:p-6 space-y-4">
+        <h3 className="text-sm sm:text-base font-extrabold text-[#1F1622] border-b border-pink-100 pb-2.5">
+          {lang === "bn"
+            ? "৩. অফিস ঠিকানা, হেল্পলাইন, ফুটার ও সোশ্যাল লিংক"
+            : "3. Office Contact, Footer & Social Links"}
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Footer About Text (EN)</label>
+            <textarea
+              rows={2}
+              value={form.footer_about_en}
+              onChange={(e) => updateField("footer_about_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Footer About Text (BN)</label>
+            <textarea
+              rows={2}
+              value={form.footer_about_bn}
+              onChange={(e) => updateField("footer_about_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Office Address (EN)</label>
+            <input
+              type="text"
+              value={form.office_address_en}
+              onChange={(e) => updateField("office_address_en", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Office Address (BN)</label>
+            <input
+              type="text"
+              value={form.office_address_bn}
+              onChange={(e) => updateField("office_address_bn", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Helpline Phone</label>
+            <input
+              type="text"
+              value={form.helpline}
+              onChange={(e) => updateField("helpline", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Support Email</label>
+            <input
+              type="email"
+              value={form.support_email}
+              onChange={(e) => updateField("support_email", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Copyright Text</label>
+            <input
+              type="text"
+              value={form.copyright_text}
+              onChange={(e) => updateField("copyright_text", e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Facebook Page URL (optional)</label>
+            <input
+              type="url"
+              value={form.facebook_url}
+              onChange={(e) => updateField("facebook_url", e.target.value)}
+              placeholder="https://facebook.com/..."
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>YouTube Channel URL (optional)</label>
+            <input
+              type="url"
+              value={form.youtube_url}
+              onChange={(e) => updateField("youtube_url", e.target.value)}
+              placeholder="https://youtube.com/..."
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Instagram URL (optional)</label>
+            <input
+              type="url"
+              value={form.instagram_url}
+              onChange={(e) => updateField("instagram_url", e.target.value)}
+              placeholder="https://instagram.com/..."
+              className={inputCls}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 4. FAQ Manager */}
+      <div className="card-elevated rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pink-100 pb-2.5">
+          <h3 className="text-sm sm:text-base font-extrabold text-[#1F1622]">
+            {lang === "bn" ? "৪. সাধারণ প্রশ্নাবলি (FAQ)" : "4. FAQ Items"} ({form.faqs.length})
+          </h3>
+          <button
+            type="button"
+            onClick={addFaq}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-pink-200 bg-white text-[#FF4D8D] hover:bg-pink-50 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {lang === "bn" ? "নতুন FAQ যোগ করুন" : "Add FAQ"}
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          {form.faqs.map((faq, idx) => (
+            <div
+              key={idx}
+              className="rounded-xl border border-pink-100 bg-pink-50/30 p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[#FF4D8D]">FAQ #{idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => removeFaq(idx)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  {lang === "bn" ? "মুছুন" : "Remove"}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Question (EN)</label>
+                  <input
+                    type="text"
+                    value={faq.q_en}
+                    onChange={(e) => updateFaq(idx, { q_en: e.target.value })}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Question (BN)</label>
+                  <input
+                    type="text"
+                    value={faq.q_bn}
+                    onChange={(e) => updateFaq(idx, { q_bn: e.target.value })}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Answer (EN)</label>
+                  <textarea
+                    rows={2}
+                    value={faq.a_en}
+                    onChange={(e) => updateFaq(idx, { a_en: e.target.value })}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Answer (BN)</label>
+                  <textarea
+                    rows={2}
+                    value={faq.a_bn}
+                    onChange={(e) => updateFaq(idx, { a_bn: e.target.value })}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom Save Button */}
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving || resetting}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white brand-gradient cursor-pointer disabled:opacity-60"
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          {saving
+            ? lang === "bn"
+              ? "সেভ হচ্ছে..."
+              : "Saving Changes..."
+            : lang === "bn"
+            ? "সব পরিবর্তন সেভ করুন"
+            : "Save All Site Settings"}
+        </button>
+      </div>
     </form>
   );
 }

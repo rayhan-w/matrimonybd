@@ -7,10 +7,13 @@ import { useState } from "react";
 import { useApp } from "./AppProvider";
 
 export function Navbar() {
-  const { lang, setLang, t, user, myProfile, logout } = useApp();
+  const { lang, setLang, t, user, myProfile, settings, logout } = useApp();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const brandName = lang === "bn" ? settings.brand_name_bn : settings.brand_name_en;
+  const brandTagline = lang === "bn" ? settings.brand_tagline_bn : settings.brand_tagline_en;
 
   const navLinks = [
     { href: "/", label: t.nav.home },
@@ -30,15 +33,24 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0 group">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl brand-gradient flex items-center justify-center text-white shadow-md shadow-pink-500/20 group-hover:scale-105 transition-transform shrink-0">
-            <Heart className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
-          </div>
+          {settings.logo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={settings.logo_url}
+              alt={brandName}
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-contain bg-white border border-pink-100 p-0.5 shrink-0"
+            />
+          ) : (
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl brand-gradient flex items-center justify-center text-white shadow-md shadow-pink-500/20 group-hover:scale-105 transition-transform shrink-0">
+              <Heart className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
+            </div>
+          )}
           <div className="leading-tight min-w-0">
             <span className="font-bold text-base sm:text-lg tracking-tight text-[#1F1622] block truncate">
-              {t.brandName}
+              {brandName}
             </span>
             <span className="text-[10px] font-medium text-[#FF4D8D] hidden sm:block">
-              {lang === "bn" ? "ম্যাট্রিমনি.কম.বিডি অনুপ্রাণিত" : "Verified Matchmaking BD"}
+              {brandTagline}
             </span>
           </div>
         </Link>

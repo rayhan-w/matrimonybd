@@ -29,7 +29,7 @@ import {
 } from "@/lib/types";
 
 export default function HomePage() {
-  const { t, lang } = useApp();
+  const { t, lang, settings } = useApp();
   const router = useRouter();
 
   const [featuredProfiles, setFeaturedProfiles] = useState<ProfileRecord[]>([]);
@@ -94,18 +94,22 @@ export default function HomePage() {
           {/* Left Copy */}
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-pink-200 text-xs font-semibold text-[#FF4D8D] shadow-sm">
-              <ShieldCheck className="w-4 h-4" />
-              <span>{t.hero.badge}</span>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>{lang === "bn" ? settings.hero_badge_bn : settings.hero_badge_en}</span>
             </div>
 
             <h1 className="heading-hero font-extrabold tracking-tight text-[#1F1622]">
-              {t.hero.titlePrefix}{" "}
-              <span className="text-[#FF4D8D]">{t.hero.titleHighlight}</span>{" "}
-              {t.hero.titleSuffix}
+              {lang === "bn" ? settings.hero_title_prefix_bn : settings.hero_title_prefix_en}{" "}
+              <span className="text-[#FF4D8D]">
+                {lang === "bn"
+                  ? settings.hero_title_highlight_bn
+                  : settings.hero_title_highlight_en}
+              </span>{" "}
+              {lang === "bn" ? settings.hero_title_suffix_bn : settings.hero_title_suffix_en}
             </h1>
 
             <p className="text-sm sm:text-lg text-[#5C4B5E] max-w-2xl leading-relaxed">
-              {t.hero.subtitle}
+              {lang === "bn" ? settings.hero_subtitle_bn : settings.hero_subtitle_en}
             </p>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
@@ -114,13 +118,13 @@ export default function HomePage() {
                 className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold text-white brand-gradient brand-gradient-hover shadow-lg shadow-pink-500/25 transition-all"
               >
                 <Sparkles className="w-4 h-4 shrink-0" />
-                {t.hero.ctaCreate}
+                {lang === "bn" ? settings.hero_cta_create_bn : settings.hero_cta_create_en}
               </Link>
               <Link
                 href="/profiles"
                 className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl text-sm sm:text-base font-semibold bg-white border border-pink-200 text-[#1F1622] hover:border-[#FF4D8D] hover:text-[#FF4D8D] transition-all shadow-sm"
               >
-                {t.hero.ctaBrowse}
+                {lang === "bn" ? settings.hero_cta_browse_bn : settings.hero_cta_browse_en}
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </Link>
             </div>
@@ -130,28 +134,28 @@ export default function HomePage() {
               <div className="bg-white/80 backdrop-blur-sm border border-pink-100 rounded-2xl p-3">
                 <div className="flex items-center gap-1.5 text-emerald-600 font-bold text-sm sm:text-base">
                   <BadgeCheck className="w-4 h-4 shrink-0" />
-                  <span>NID + Face</span>
+                  <span>{settings.stat_1_title}</span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-[#6B5B6E] mt-0.5">
-                  {t.hero.statVerified}
+                  {lang === "bn" ? settings.stat_1_sub_bn : settings.stat_1_sub_en}
                 </p>
               </div>
               <div className="bg-white/80 backdrop-blur-sm border border-pink-100 rounded-2xl p-3">
                 <div className="flex items-center gap-1.5 text-[#FF4D8D] font-bold text-sm sm:text-base">
                   <Users className="w-4 h-4 shrink-0" />
-                  <span>64 Districts</span>
+                  <span>{settings.stat_2_title}</span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-[#6B5B6E] mt-0.5">
-                  {t.hero.statFamilies}
+                  {lang === "bn" ? settings.stat_2_sub_bn : settings.stat_2_sub_en}
                 </p>
               </div>
               <div className="bg-white/80 backdrop-blur-sm border border-pink-100 rounded-2xl p-3">
                 <div className="flex items-center gap-1.5 text-amber-600 font-bold text-sm sm:text-base">
                   <Lock className="w-4 h-4 shrink-0" />
-                  <span>Privacy First</span>
+                  <span>{settings.stat_3_title}</span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-[#6B5B6E] mt-0.5">
-                  {t.hero.statPrivacy}
+                  {lang === "bn" ? settings.stat_3_sub_bn : settings.stat_3_sub_en}
                 </p>
               </div>
             </div>
@@ -511,11 +515,13 @@ export default function HomePage() {
           </div>
 
           <div className="space-y-3">
-            {t.faqSection.items.map((faq, idx) => {
+            {settings.faqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
+              const qText = lang === "bn" ? faq.q_bn : faq.q_en;
+              const aText = lang === "bn" ? faq.a_bn : faq.a_en;
               return (
                 <div
-                  key={faq.q}
+                  key={idx}
                   className="rounded-2xl border border-pink-100 bg-[#FFFBFD] overflow-hidden"
                 >
                   <button
@@ -524,7 +530,7 @@ export default function HomePage() {
                     className="w-full px-5 py-4 flex items-center justify-between text-left gap-4 cursor-pointer"
                   >
                     <span className="font-semibold text-sm sm:text-base text-[#1F1622]">
-                      {faq.q}
+                      {qText}
                     </span>
                     <ChevronDown
                       className={`w-5 h-5 text-[#FF4D8D] shrink-0 transition-transform ${
@@ -534,7 +540,7 @@ export default function HomePage() {
                   </button>
                   {isOpen && (
                     <div className="px-5 pb-4 text-sm text-[#5C4B5E] leading-relaxed border-t border-pink-100/70 pt-3">
-                      {faq.a}
+                      {aText}
                     </div>
                   )}
                 </div>

@@ -57,9 +57,9 @@ body {
 }
 
 .brand-gradient {
-  background: linear-gradient(135deg, #ff4d8d 0%, #f43f5e 100%);
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-dark) 100%);
 }
 
 .brand-gradient-hover:hover {
-  background: linear-gradient(135deg, #e63977 0%, #e11d48 100%);
+  filter: brightness(0.92);
 }

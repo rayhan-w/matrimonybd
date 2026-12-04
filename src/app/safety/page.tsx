@@ -5,7 +5,9 @@ import { BadgeCheck, HelpCircle, Lock, PhoneCall, ScanFace, ShieldCheck } from "
 import { useApp } from "@/components/AppProvider";
 
 export default function SafetyPage() {
-  const { t, lang } = useApp();
+  const { t, lang, settings } = useApp();
+  const officeAddress =
+    lang === "bn" ? settings.office_address_bn : settings.office_address_en;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
@@ -49,10 +51,14 @@ export default function SafetyPage() {
           {t.faqSection.title}
         </h2>
         <div className="space-y-3">
-          {t.faqSection.items.map((item) => (
-            <div key={item.q} className="card-elevated rounded-2xl p-5 space-y-1.5">
-              <h3 className="font-bold text-sm sm:text-base text-[#1F1622]">{item.q}</h3>
-              <p className="text-sm text-[#5C4B5E] leading-relaxed">{item.a}</p>
+          {settings.faqs.map((item, idx) => (
+            <div key={idx} className="card-elevated rounded-2xl p-5 space-y-1.5">
+              <h3 className="font-bold text-sm sm:text-base text-[#1F1622]">
+                {lang === "bn" ? item.q_bn : item.q_en}
+              </h3>
+              <p className="text-sm text-[#5C4B5E] leading-relaxed">
+                {lang === "bn" ? item.a_bn : item.a_en}
+              </p>
             </div>
           ))}
         </div>
@@ -64,7 +70,7 @@ export default function SafetyPage() {
             {lang === "bn" ? "সাহায্য বা রিপোর্ট করতে চান?" : "Need Family Support or Verification Help?"}
           </h3>
           <p className="text-xs sm:text-sm text-pink-100/75 mt-1">
-            {t.footer.officeAddress} · {t.footer.helpline}
+            {officeAddress} · {settings.helpline}
           </p>
         </div>
         <Link

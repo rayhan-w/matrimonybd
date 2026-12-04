@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import {
   ensureDbReady,
+  getSiteSettings,
   isAdminUser,
   mapCountryRow,
   mapPackageRow,
@@ -177,6 +178,7 @@ export async function GET() {
     packages: packageRows.map(mapPackageRow),
     countries: countryRows.map(mapCountryRow),
     partners: partnerRows.map(mapPartnerRow),
+    settings: getSiteSettings(db),
     transactions,
   });
 }

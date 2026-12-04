@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { getDict } from "@/lib/i18n";
+import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-settings";
 import type { Language, ProfileRecord, UserPublic } from "@/lib/types";
 
 interface AppContextValue {
@@ -11,7 +12,9 @@ interface AppContextValue {
   user: UserPublic | null;
   myProfile: ProfileRecord | null;
   authLoading: boolean;
+  settings: SiteSettings;
   refreshSession: () => Promise<void>;
+  refreshSettings: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -22,6 +25,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserPublic | null>(null);
   const [myProfile, setMyProfile] = useState<ProfileRecord | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   useEffect(() => {
     let active = true;
@@ -44,10 +48,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .finally(() => {
         if (active) setAuthLoading(false);
       });
+
+    fetch("/api/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { settings?: SiteSettings } | null) => {
+        if (active && data?.settings) {
+          setSettings(data.settings);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.primary_color) {
+      root.style.setProperty("--brand-primary", settings.primary_color);
+    }
+    if (settings.primary_dark_color) {
+      root.style.setProperty("--brand-primary-dark", settings.primary_dark_color);
+    }
+    const brand = lang === "bn" ? settings.brand_name_bn : settings.brand_name_en;
+    const tagline = lang === "bn" ? settings.brand_tagline_bn : settings.brand_tagline_en;
+    if (brand) {
+      document.title = tagline ? `${brand} — ${tagline}` : brand;
+    }
+  }, [settings, lang]);
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
@@ -72,6 +101,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshSettings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { settings?: SiteSettings };
+        if (data.settings) setSettings(data.settings);
+      }
+    } catch {
+      // ignore transient errors
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
@@ -89,7 +130,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         user,
         myProfile,
         authLoading,
+        settings,
         refreshSession,
+        refreshSettings,
         logout,
       }}
     >

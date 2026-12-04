@@ -4,6 +4,11 @@ import { DatabaseSync } from "node:sqlite";
 import { get, put } from "@vercel/blob";
 import { hashPassword } from "./auth";
 import {
+  DEFAULT_SITE_SETTINGS,
+  type FaqEntry,
+  type SiteSettings,
+} from "./site-settings";
+import {
   BD_DISTRICTS,
   BD_DIVISIONS,
   type CountryRecord,
@@ -300,6 +305,12 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       thana TEXT NOT NULL DEFAULT '',
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
 
@@ -1707,4 +1718,59 @@ export function isAdminUser(db: DatabaseSync, userId: number | null): boolean {
     .prepare("SELECT role FROM users WHERE id = ?")
     .get(userId) as { role: string } | undefined;
   return row?.role === "admin";
+}
+
+export function getSiteSettings(db: DatabaseSync): SiteSettings {
+  const rows = db.prepare("SELECT key, value FROM site_settings").all() as Array<{
+    key: string;
+    value: string;
+  }>;
+  const result: SiteSettings = {
+    ...DEFAULT_SITE_SETTINGS,
+    faqs: [...DEFAULT_SITE_SETTINGS.faqs],
+  };
+
+  for (const row of rows) {
+    if (row.key === "faqs") {
+      try {
+        const parsed = JSON.parse(row.value) as FaqEntry[];
+        if (Array.isArray(parsed)) {
+          result.faqs = parsed;
+        }
+      } catch {
+        // ignore invalid json
+      }
+    } else if (row.key in result) {
+      (result as unknown as Record<string, unknown>)[row.key] = String(row.value);
+    }
+  }
+
+  return result;
+}
+
+export function saveSiteSettings(
+  db: DatabaseSync,
+  patch: Partial<SiteSettings>
+): SiteSettings {
+  const upsert = db.prepare(
+    `INSERT INTO site_settings (key, value, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+  );
+
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    if (k === "faqs" && Array.isArray(v)) {
+      upsert.run("faqs", JSON.stringify(v));
+    } else if (k in DEFAULT_SITE_SETTINGS && typeof v === "string") {
+      upsert.run(k, v);
+    }
+  }
+
+  return getSiteSettings(db);
+}
+
+export function resetSiteSettings(db: DatabaseSync): SiteSettings {
+  db.prepare("DELETE FROM site_settings").run();
+  return getSiteSettings(db);
 }
