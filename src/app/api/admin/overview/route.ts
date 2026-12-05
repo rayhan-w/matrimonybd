@@ -152,6 +152,34 @@ export async function GET() {
     )
     .all();
 
+  const userRows = db
+    .prepare(
+      `SELECT u.id, u.email, u.phone, u.role, u.partner_id, u.interests_remaining, u.contacts_remaining, u.created_at,
+              p.id as profile_id, p.biodata_code, p.full_name,
+              pt.name as partner_name, pt.partner_code
+       FROM users u
+       LEFT JOIN profiles p ON p.user_id = u.id
+       LEFT JOIN partners pt ON pt.id = u.partner_id
+       ORDER BY u.id DESC`
+    )
+    .all();
+
+  const users = userRows.map((u) => ({
+    id: Number(u.id),
+    email: String(u.email),
+    phone: String(u.phone),
+    role: String(u.role),
+    partner_id: u.partner_id ? Number(u.partner_id) : null,
+    partner_name: u.partner_name ? String(u.partner_name) : null,
+    partner_code: u.partner_code ? String(u.partner_code) : null,
+    profile_id: u.profile_id ? Number(u.profile_id) : null,
+    biodata_code: u.biodata_code ? String(u.biodata_code) : null,
+    full_name: u.full_name ? String(u.full_name) : null,
+    interests_remaining: Number(u.interests_remaining),
+    contacts_remaining: Number(u.contacts_remaining),
+    created_at: String(u.created_at),
+  }));
+
   const trxRows = db
     .prepare(
       `SELECT t.id, t.trx_id, t.payment_method, t.amount_bdt, t.status, t.created_at,
@@ -194,6 +222,7 @@ export async function GET() {
       totalRevenueBdt: Number(trxStats.revenue),
     },
     profiles,
+    users,
     packages: packageRows.map(mapPackageRow),
     countries: countryRows.map(mapCountryRow),
     partners: partnerRows.map(mapPartnerRow),

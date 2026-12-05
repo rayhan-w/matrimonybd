@@ -11,10 +11,12 @@ interface AppContextValue {
   t: ReturnType<typeof getDict>;
   user: UserPublic | null;
   myProfile: ProfileRecord | null;
+  impersonatingAdmin: { id: number; email: string } | null;
   authLoading: boolean;
   settings: SiteSettings;
   refreshSession: () => Promise<void>;
   refreshSettings: () => Promise<void>;
+  exitImpersonation: () => Promise<string | null>;
   logout: () => Promise<void>;
 }
 
@@ -24,6 +26,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>("en");
   const [user, setUser] = useState<UserPublic | null>(null);
   const [myProfile, setMyProfile] = useState<ProfileRecord | null>(null);
+  const [impersonatingAdmin, setImpersonatingAdmin] = useState<{ id: number; email: string } | null>(
+    null
+  );
   const [authLoading, setAuthLoading] = useState(true);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
@@ -37,13 +42,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { user: UserPublic | null; profile: ProfileRecord | null } | null) => {
-        if (!active) return;
-        if (data) {
-          setUser(data.user);
-          setMyProfile(data.profile);
+      .then(
+        (
+          data: {
+            user: UserPublic | null;
+            profile: ProfileRecord | null;
+            impersonatingAdmin?: { id: number; email: string } | null;
+          } | null
+        ) => {
+          if (!active) return;
+          if (data) {
+            setUser(data.user);
+            setMyProfile(data.profile);
+            setImpersonatingAdmin(data.impersonatingAdmin || null);
+          }
         }
-      })
+      )
       .catch(() => {})
       .finally(() => {
         if (active) setAuthLoading(false);
@@ -73,9 +87,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const brand = lang === "bn" ? settings.brand_name_bn : settings.brand_name_en;
     const tagline = lang === "bn" ? settings.brand_tagline_bn : settings.brand_tagline_en;
-    if (brand) {
+    if (settings.seo_title) {
+      document.title = settings.seo_title;
+    } else if (brand) {
       document.title = tagline ? `${brand} — ${tagline}` : brand;
     }
+
+    const syncMeta = (name: string, content: string) => {
+      if (!content) return;
+      let el = document.querySelector(`meta[name="${name}"]`);
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute("name", name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute("content", content);
+    };
+    syncMeta("description", settings.seo_description);
+    syncMeta("keywords", settings.seo_keywords);
   }, [settings, lang]);
 
   const setLang = useCallback((next: Language) => {
@@ -90,9 +119,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const data = (await res.json()) as {
           user: UserPublic | null;
           profile: ProfileRecord | null;
+          impersonatingAdmin?: { id: number; email: string } | null;
         };
         setUser(data.user);
         setMyProfile(data.profile);
+        setImpersonatingAdmin(data.impersonatingAdmin || null);
       }
     } catch {
       // ignore transient network errors
@@ -113,10 +144,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const exitImpersonation = useCallback(async () => {
+    const res = await fetch("/api/admin/impersonate", { method: "DELETE" });
+    if (res.ok) {
+      const data = (await res.json()) as { redirectTo?: string };
+      await refreshSession();
+      return data.redirectTo || "/admin";
+    }
+    return null;
+  }, [refreshSession]);
+
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setMyProfile(null);
+    setImpersonatingAdmin(null);
   }, []);
 
   const t = getDict(lang);
@@ -129,10 +171,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         t,
         user,
         myProfile,
+        impersonatingAdmin,
         authLoading,
         settings,
         refreshSession,
         refreshSettings,
+        exitImpersonation,
         logout,
       }}
     >

@@ -2,6 +2,7 @@ import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 import { cookies } from "next/headers";
 
 const SESSION_COOKIE_NAME = "matrimony_session";
+const IMPERSONATOR_COOKIE_NAME = "matrimony_impersonator";
 const SESSION_SECRET =
   process.env.SESSION_SECRET || "matrimony-bd-dev-secret-change-in-production-2026";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days
@@ -73,11 +74,40 @@ export async function setSessionCookie(userId: number): Promise<void> {
 export async function clearSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+  cookieStore.delete(IMPERSONATOR_COOKIE_NAME);
 }
 
 export async function getSessionUserId(): Promise<number | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!raw) return null;
+  const verified = verifyToken(raw);
+  return verified ? verified.userId : null;
+}
+
+export async function setImpersonatorCookie(adminUserId: number): Promise<void> {
+  const token = signToken({
+    userId: adminUserId,
+    exp: Date.now() + 1000 * 60 * 60 * 4, // 4 hours max impersonation window
+  });
+  const cookieStore = await cookies();
+  cookieStore.set(IMPERSONATOR_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 4,
+  });
+}
+
+export async function clearImpersonatorCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(IMPERSONATOR_COOKIE_NAME);
+}
+
+export async function getImpersonatorAdminId(): Promise<number | null> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(IMPERSONATOR_COOKIE_NAME)?.value;
   if (!raw) return null;
   const verified = verifyToken(raw);
   return verified ? verified.userId : null;

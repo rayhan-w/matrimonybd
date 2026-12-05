@@ -7,10 +7,15 @@ import { useState } from "react";
 import { useApp } from "./AppProvider";
 
 export function Navbar() {
-  const { lang, setLang, t, user, myProfile, settings, logout } = useApp();
+  const { lang, setLang, t, user, myProfile, impersonatingAdmin, exitImpersonation, settings, logout } = useApp();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleExitImpersonation = async () => {
+    const dest = await exitImpersonation();
+    if (dest) router.push(dest);
+  };
 
   const brandName = lang === "bn" ? settings.brand_name_bn : settings.brand_name_en;
   const brandTagline = lang === "bn" ? settings.brand_tagline_bn : settings.brand_tagline_en;
@@ -30,6 +35,22 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-pink-100">
+      {impersonatingAdmin && (
+        <div className="bg-amber-500 text-amber-950 px-3 sm:px-6 py-1.5 text-xs font-bold flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+          <span>
+            {lang === "bn"
+              ? `অ্যাডমিন মোড: ${user?.email} (${user?.role}) হিসেবে দেখছেন`
+              : `Admin Mode: Viewing as ${user?.email} (${user?.role})`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleExitImpersonation()}
+            className="px-2.5 py-0.5 rounded-full bg-[#1F1622] text-white text-[11px] font-bold hover:opacity-90 cursor-pointer"
+          >
+            {lang === "bn" ? "অ্যাডমিন প্যানেলে ফিরুন" : "Return to Admin Panel"}
+          </button>
+        </div>
+      )}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0 group">

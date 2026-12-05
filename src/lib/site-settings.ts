@@ -50,6 +50,14 @@ export interface SiteSettings {
   youtube_url: string;
   instagram_url: string;
 
+  seo_title: string;
+  seo_description: string;
+  seo_keywords: string;
+  seo_og_image: string;
+  seo_canonical_url: string;
+  seo_google_verification: string;
+  seo_robots_index: string;
+
   faqs: FaqEntry[];
 }
 
@@ -101,6 +109,16 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   facebook_url: "",
   youtube_url: "",
   instagram_url: "",
+
+  seo_title: "MatrimonyBD — পাত্র/পাত্রীর সাথে সরাসরি যোগাযোগের বিশ্বস্ত মাধ্যম",
+  seo_description:
+    "Bangladesh's trusted verification-first matrimonial & matchmaking platform with NID & phone call verification, protected photos, and transparent packages.",
+  seo_keywords:
+    "MatrimonyBD, Bangladesh matrimony, verified biodata, Muslim matrimony Bangladesh, Hindu matrimony Bangladesh, bride groom BD",
+  seo_og_image: "",
+  seo_canonical_url: "https://matrimonybd.vercel.app",
+  seo_google_verification: "",
+  seo_robots_index: "index,follow",
 
   faqs: [
     {

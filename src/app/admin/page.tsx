@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   BadgeCheck,
@@ -13,6 +14,7 @@ import {
   Eye,
   Globe,
   KeyRound,
+  LogIn,
   Package,
   Palette,
   PhoneCall,
@@ -24,7 +26,9 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  TrendingUp,
   Upload,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -43,11 +47,29 @@ import {
 type AdminTab =
   | "profiles"
   | "verifications"
+  | "roles"
   | "countries"
   | "partners"
   | "packages"
   | "transactions"
+  | "seo"
   | "settings";
+
+interface AdminUserItem {
+  id: number;
+  email: string;
+  phone: string;
+  role: string;
+  partner_id: number | null;
+  partner_name: string | null;
+  partner_code: string | null;
+  profile_id: number | null;
+  biodata_code: string | null;
+  full_name: string | null;
+  interests_remaining: number;
+  contacts_remaining: number;
+  created_at: string;
+}
 
 interface AdminProfileItem extends ProfileRecord {
   email: string;
@@ -99,10 +121,12 @@ interface AdminTransaction {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
   const { lang, user, authLoading, refreshSession, settings, refreshSettings } = useApp();
   const [tab, setTab] = useState<AdminTab>("profiles");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [profiles, setProfiles] = useState<AdminProfileItem[]>([]);
+  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>([]);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
   const [countries, setCountries] = useState<CountryRecord[]>([]);
   const [partners, setPartners] = useState<PartnerRecord[]>([]);
@@ -140,6 +164,14 @@ export default function AdminPage() {
   const [addingPartner, setAddingPartner] = useState(false);
   const [previewNidProfile, setPreviewNidProfile] = useState<AdminProfileItem | null>(null);
 
+  // Roles & Account Creation state
+  const [newRoleEmail, setNewRoleEmail] = useState("");
+  const [newRolePhone, setNewRolePhone] = useState("+88017");
+  const [newRolePass, setNewRolePass] = useState("");
+  const [newRoleType, setNewRoleType] = useState<"user" | "partner" | "admin">("user");
+  const [newRolePartnerId, setNewRolePartnerId] = useState<string>("");
+  const [creatingRoleUser, setCreatingRoleUser] = useState(false);
+
   // Admin inline login form state (when not logged in as admin)
   const [emailInput, setEmailInput] = useState("");
   const [passInput, setPassInput] = useState("");
@@ -154,6 +186,7 @@ export default function AdminPage() {
       const data = (await res.json()) as {
         stats: AdminStats;
         profiles: AdminProfileItem[];
+        users?: AdminUserItem[];
         packages: PackageRecord[];
         countries: CountryRecord[];
         partners: PartnerRecord[];
@@ -162,6 +195,7 @@ export default function AdminPage() {
       };
       setStats(data.stats);
       setProfiles(data.profiles);
+      setAdminUsers(data.users || []);
       setPackages(data.packages);
       setCountries(data.countries || []);
       setPartners(data.partners || []);
@@ -180,6 +214,7 @@ export default function AdminPage() {
           data: {
             stats: AdminStats;
             profiles: AdminProfileItem[];
+            users?: AdminUserItem[];
             packages: PackageRecord[];
             countries: CountryRecord[];
             partners: PartnerRecord[];
@@ -190,6 +225,7 @@ export default function AdminPage() {
           if (!active || !data) return;
           setStats(data.stats);
           setProfiles(data.profiles);
+          setAdminUsers(data.users || []);
           setPackages(data.packages);
           setCountries(data.countries || []);
           setPartners(data.partners || []);
@@ -368,6 +404,99 @@ export default function AdminPage() {
         await reloadOverview();
         setNotice(`Removed partner: ${pt.name}`);
       }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleImpersonate = async (
+    payload: { userId?: number; profileId?: number; partnerId?: number },
+    label: string
+  ) => {
+    setNotice(null);
+    const res = await fetch("/api/admin/impersonate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { ok?: boolean; error?: string; redirectTo?: string };
+    if (!res.ok) {
+      setNotice(data.error || `Could not log in as ${label}`);
+      return;
+    }
+    await refreshSession();
+    router.push(data.redirectTo || "/dashboard");
+  };
+
+  const handleUpdateUserRole = async (
+    targetUserId: number,
+    nextRole: "user" | "partner" | "admin",
+    partnerId: number | null
+  ) => {
+    setBusyId(targetUserId);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/roles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: targetUserId, role: nextRole, partner_id: partnerId }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice(data.error || "Could not update user role");
+        return;
+      }
+      await reloadOverview();
+      setNotice(`Updated user #${targetUserId} role to ${nextRole.toUpperCase()}`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCreateRoleUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingRoleUser(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/roles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: newRoleEmail.trim(),
+          phone: newRolePhone.trim(),
+          password: newRolePass.trim(),
+          role: newRoleType,
+          partner_id: newRoleType === "partner" && newRolePartnerId ? Number(newRolePartnerId) : null,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice(data.error || "Could not create account");
+        return;
+      }
+      setNewRoleEmail("");
+      setNewRolePass("");
+      setNewRolePartnerId("");
+      await reloadOverview();
+      setNotice(`Created ${newRoleType.toUpperCase()} account: ${newRoleEmail.trim()}`);
+    } finally {
+      setCreatingRoleUser(false);
+    }
+  };
+
+  const handleDeleteRoleUser = async (u: AdminUserItem) => {
+    if (!confirm(`Delete account ${u.email} (${u.role})?`)) return;
+    setBusyId(u.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/roles?userId=${u.id}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setNotice(data.error || "Could not delete user");
+        return;
+      }
+      await reloadOverview();
+      setNotice(`Deleted account ${u.email}`);
     } finally {
       setBusyId(null);
     }
@@ -568,6 +697,11 @@ export default function AdminPage() {
               icon: BadgeCheck,
             },
             {
+              id: "roles",
+              label: lang === "bn" ? "রোল ও ইউজার লগইন" : "Roles & User Login",
+              icon: UserCog,
+            },
+            {
               id: "countries",
               label: lang === "bn" ? "দেশ ম্যানেজার" : "Countries",
               icon: Globe,
@@ -582,6 +716,11 @@ export default function AdminPage() {
               id: "transactions",
               label: lang === "bn" ? "পেমেন্ট হিস্ট্রি" : "Transactions",
               icon: CreditCard,
+            },
+            {
+              id: "seo",
+              label: lang === "bn" ? "SEO সেটিংস" : "SEO Manager",
+              icon: TrendingUp,
             },
             {
               id: "settings",
@@ -783,6 +922,18 @@ export default function AdminPage() {
                       </div>
                     </td>
                     <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={busyId === p.id}
+                        onClick={() =>
+                          void handleImpersonate({ profileId: p.id }, p.full_name)
+                        }
+                        title="Admin to User Login"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
+                      >
+                        <LogIn className="w-3 h-3" />
+                        Login
+                      </button>
                       <button
                         type="button"
                         disabled={busyId === p.id}
@@ -1480,6 +1631,20 @@ export default function AdminPage() {
                       </span>
                     </td>
                     <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                      {pt.has_login && (
+                        <button
+                          type="button"
+                          disabled={busyId === pt.id}
+                          onClick={() =>
+                            void handleImpersonate({ partnerId: pt.id }, pt.name)
+                          }
+                          title="Login to this Partner Panel"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
+                        >
+                          <LogIn className="w-3 h-3" />
+                          Login
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={busyId === pt.id}
@@ -1562,6 +1727,236 @@ export default function AdminPage() {
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB: ROLES & ADMIN-TO-USER LOGIN */}
+      {tab === "roles" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleCreateRoleUser}
+            className="lg:col-span-4 card-elevated rounded-2xl p-5 space-y-3"
+          >
+            <h2 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
+              <UserCog className="w-5 h-5 text-[#FF4D8D]" />
+              {lang === "bn" ? "নতুন রোল / অ্যাকাউন্ট তৈরি" : "Create Account & Role"}
+            </h2>
+            <p className="text-xs text-[#6B5B6E]">
+              {lang === "bn"
+                ? "এখান থেকে নতুন Admin, Partner বা User অ্যাকাউন্ট তৈরি এবং যেকোনো অ্যাকাউন্টে সরাসরি লগইন করতে পারবেন।"
+                : "Create new Admin, Partner, or User logins, change any member's role, or log in directly as any user."}
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Role *</label>
+              <select
+                value={newRoleType}
+                onChange={(e) =>
+                  setNewRoleType(e.target.value as "user" | "partner" | "admin")
+                }
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white font-semibold"
+              >
+                <option value="user">User (Customer)</option>
+                <option value="partner">Partner (Regional Coordinator)</option>
+                <option value="admin">Admin (Full Control)</option>
+              </select>
+            </div>
+            {newRoleType === "partner" && (
+              <div>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  Link Partner Office
+                </label>
+                <select
+                  value={newRolePartnerId}
+                  onChange={(e) => setNewRolePartnerId(e.target.value)}
+                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">Select Partner...</option>
+                  {partners.map((pt) => (
+                    <option key={pt.id} value={String(pt.id)}>
+                      {pt.name} ({pt.country})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Email *</label>
+              <input
+                type="email"
+                required
+                value={newRoleEmail}
+                onChange={(e) => setNewRoleEmail(e.target.value)}
+                placeholder="staff@matrimonybd.example"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Phone *</label>
+              <input
+                type="tel"
+                required
+                value={newRolePhone}
+                onChange={(e) => setNewRolePhone(e.target.value)}
+                placeholder="+88017..."
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Password (min 6) *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={6}
+                value={newRolePass}
+                onChange={(e) => setNewRolePass(e.target.value)}
+                placeholder="Min 6 chars"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={creatingRoleUser}
+              className="w-full py-2.5 rounded-xl text-xs font-bold text-white brand-gradient flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <Plus className="w-4 h-4" />
+              {creatingRoleUser ? "Creating..." : "Create Account"}
+            </button>
+          </form>
+
+          <div className="lg:col-span-8 min-w-0 card-elevated rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-pink-100 flex items-center justify-between">
+              <h3 className="font-bold text-sm text-[#1F1622]">
+                All Accounts & Roles ({adminUsers.length})
+              </h3>
+              <span className="text-[11px] text-[#6B5B6E]">
+                Click <strong>Login as User</strong> to inspect any User/Partner dashboard live
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-xs sm:text-sm">
+                <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
+                  <tr>
+                    <th className="p-3.5 font-bold">Account</th>
+                    <th className="p-3.5 font-bold">Role & Assignment</th>
+                    <th className="p-3.5 font-bold text-right">Admin to User Login</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-pink-100">
+                  {adminUsers.map((u) => (
+                    <tr key={u.id}>
+                      <td className="p-3.5">
+                        <p className="font-bold text-[#1F1622]">
+                          {u.full_name || u.partner_name || u.email}
+                        </p>
+                        <p className="text-xs text-[#6B5B6E]">{u.email}</p>
+                        <p className="text-[11px] text-[#6B5B6E]">
+                          {u.phone} {u.biodata_code ? `· ${u.biodata_code}` : ""}
+                        </p>
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={u.role}
+                            disabled={busyId === u.id || u.id === user?.id}
+                            onChange={(e) =>
+                              void handleUpdateUserRole(
+                                u.id,
+                                e.target.value as "user" | "partner" | "admin",
+                                u.partner_id
+                              )
+                            }
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                              u.role === "admin"
+                                ? "bg-[#1F1622] text-white border-[#1F1622]"
+                                : u.role === "partner"
+                                  ? "bg-indigo-50 text-indigo-800 border-indigo-200"
+                                  : "bg-pink-50 text-[#1F1622] border-pink-200"
+                            }`}
+                          >
+                            <option value="user" className="bg-white text-[#1F1622]">
+                              user
+                            </option>
+                            <option value="partner" className="bg-white text-[#1F1622]">
+                              partner
+                            </option>
+                            <option value="admin" className="bg-white text-[#1F1622]">
+                              admin
+                            </option>
+                          </select>
+                          {u.role === "partner" && (
+                            <select
+                              value={u.partner_id ? String(u.partner_id) : ""}
+                              disabled={busyId === u.id}
+                              onChange={(e) =>
+                                void handleUpdateUserRole(
+                                  u.id,
+                                  "partner",
+                                  e.target.value ? Number(e.target.value) : null
+                                )
+                              }
+                              className="rounded-lg border border-indigo-200 bg-white px-2 py-1 text-[11px] max-w-[180px]"
+                            >
+                              <option value="">Assign Partner...</option>
+                              {partners.map((pt) => (
+                                <option key={pt.id} value={String(pt.id)}>
+                                  {pt.partner_code} ({pt.country})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                        {u.id !== user?.id ? (
+                          <button
+                            type="button"
+                            disabled={busyId === u.id}
+                            onClick={() =>
+                              void handleImpersonate({ userId: u.id }, u.email)
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[11px] font-bold cursor-pointer"
+                          >
+                            <LogIn className="w-3.5 h-3.5" />
+                            Login as {u.role === "partner" ? "Partner" : u.role === "admin" ? "Admin" : "User"}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-bold text-emerald-700 px-2">
+                            Current Session
+                          </span>
+                        )}
+                        {u.id !== user?.id && (
+                          <button
+                            type="button"
+                            disabled={busyId === u.id}
+                            onClick={() => void handleDeleteRoleUser(u)}
+                            className="inline-flex items-center px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: SEO MANAGER */}
+      {tab === "seo" && (
+        <SeoSettingsEditor
+          key={`seo-${JSON.stringify(siteSettings || settings)}`}
+          initialSettings={siteSettings || settings}
+          lang={lang}
+          onSaved={async (msg) => {
+            await Promise.all([refreshSettings(), reloadOverview()]);
+            setNotice(msg);
+          }}
+          onError={(msg) => setNotice(msg)}
+        />
       )}
 
       {/* TAB 7: SITE BRANDING & CMS */}
@@ -2526,6 +2921,216 @@ function SiteSettingsEditor({
             : lang === "bn"
             ? "সব পরিবর্তন সেভ করুন"
             : "Save All Site Settings"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SeoSettingsEditor({
+  initialSettings,
+  lang,
+  onSaved,
+  onError,
+}: {
+  initialSettings: SiteSettings;
+  lang: "en" | "bn";
+  onSaved: (msg: string) => Promise<void>;
+  onError: (msg: string) => void;
+}) {
+  const [seoTitle, setSeoTitle] = useState(initialSettings.seo_title || "");
+  const [seoDesc, setSeoDesc] = useState(initialSettings.seo_description || "");
+  const [seoKeywords, setSeoKeywords] = useState(initialSettings.seo_keywords || "");
+  const [seoCanonical, setSeoCanonical] = useState(initialSettings.seo_canonical_url || "");
+  const [seoOgImage, setSeoOgImage] = useState(initialSettings.seo_og_image || "");
+  const [seoGoogleCode, setSeoGoogleCode] = useState(
+    initialSettings.seo_google_verification || ""
+  );
+  const [seoRobots, setSeoRobots] = useState(initialSettings.seo_robots_index || "index,follow");
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seo_title: seoTitle,
+          seo_description: seoDesc,
+          seo_keywords: seoKeywords,
+          seo_canonical_url: seoCanonical,
+          seo_og_image: seoOgImage,
+          seo_google_verification: seoGoogleCode,
+          seo_robots_index: seoRobots,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        onError(data.error || "Failed to save SEO settings");
+        return;
+      }
+      await onSaved(
+        lang === "bn"
+          ? "SEO মেটা টাইটেল, ডেসক্রিপশন, কীওয়ার্ড ও সাইটম্যাপ সেটিংস সেভ হয়েছে!"
+          : "SEO Title, Description, Keywords & Indexing settings updated!"
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputCls =
+    "w-full rounded-xl border border-pink-200 bg-white px-3 py-2 text-sm text-[#1F1622] focus:outline-none focus:border-[#FF4D8D]";
+  const labelCls = "block text-xs font-semibold text-[#5C4B5E] mb-1";
+
+  return (
+    <form onSubmit={handleSave} className="space-y-6">
+      <div className="card-elevated rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base sm:text-lg font-extrabold text-[#1F1622] flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-[#FF4D8D]" />
+            {lang === "bn"
+              ? "সার্চ ইঞ্জিন অপটিমাইজেশন (SEO) ম্যানেজার"
+              : "Search Engine Optimization (SEO) Manager"}
+          </h2>
+          <p className="text-xs text-[#6B5B6E]">
+            {lang === "bn"
+              ? "গুগল সার্চ, ফেসবুক শেয়ার (OpenGraph), robots.txt ও sitemap.xml এখান থেকে নিয়ন্ত্রণ করুন।"
+              : "Control live Google Search meta tags, OpenGraph social preview, robots.txt, and sitemap.xml."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="/sitemap.xml"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pink-50 text-[#FF4D8D] text-xs font-bold hover:bg-pink-100"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            sitemap.xml
+          </a>
+          <a
+            href="/robots.txt"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-pink-50 text-[#FF4D8D] text-xs font-bold hover:bg-pink-100"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            robots.txt
+          </a>
+        </div>
+      </div>
+
+      {/* Live Google Snippet Preview */}
+      <div className="card-elevated rounded-2xl p-5 bg-white space-y-1.5 border border-slate-200">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B5B6E] mb-2">
+          Live Google Search Result Preview
+        </p>
+        <p className="text-xs text-emerald-700 truncate">
+          {seoCanonical || "https://matrimonybd.vercel.app"}
+        </p>
+        <h3 className="text-lg font-semibold text-blue-700 leading-snug">
+          {seoTitle || "MatrimonyBD — Verified Matchmaking"}
+        </h3>
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+          {seoDesc || "Verified Bangladeshi matrimonial platform."}
+        </p>
+      </div>
+
+      <div className="card-elevated rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="md:col-span-2">
+          <label className={labelCls}>
+            Meta Title (Recommended 50-65 chars) — Current: {seoTitle.length}
+          </label>
+          <input
+            type="text"
+            required
+            value={seoTitle}
+            onChange={(e) => setSeoTitle(e.target.value)}
+            className={inputCls}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label className={labelCls}>
+            Meta Description (Recommended 120-160 chars) — Current: {seoDesc.length}
+          </label>
+          <textarea
+            rows={3}
+            required
+            value={seoDesc}
+            onChange={(e) => setSeoDesc(e.target.value)}
+            className={inputCls}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label className={labelCls}>Meta Keywords (comma-separated)</label>
+          <input
+            type="text"
+            value={seoKeywords}
+            onChange={(e) => setSeoKeywords(e.target.value)}
+            placeholder="MatrimonyBD, Bangladesh matrimony, verified biodata..."
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>Canonical Base URL</label>
+          <input
+            type="url"
+            value={seoCanonical}
+            onChange={(e) => setSeoCanonical(e.target.value)}
+            placeholder="https://matrimonybd.vercel.app"
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>Search Engine Indexing (robots.txt & meta)</label>
+          <select
+            value={seoRobots}
+            onChange={(e) => setSeoRobots(e.target.value)}
+            className={inputCls}
+          >
+            <option value="index,follow">Allow Google Indexing (index, follow)</option>
+            <option value="noindex,nofollow">Hide from Search Engines (noindex, nofollow)</option>
+          </select>
+        </div>
+
+        <div>
+          <label className={labelCls}>OpenGraph / Social Share Image URL (https://...)</label>
+          <input
+            type="url"
+            value={seoOgImage}
+            onChange={(e) => setSeoOgImage(e.target.value)}
+            placeholder="https://example.com/og-banner.jpg"
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>Google Search Console Verification Code</label>
+          <input
+            type="text"
+            value={seoGoogleCode}
+            onChange={(e) => setSeoGoogleCode(e.target.value)}
+            placeholder="google-site-verification content token"
+            className={inputCls}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white brand-gradient cursor-pointer disabled:opacity-60"
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          {saving ? "Saving SEO..." : lang === "bn" ? "SEO সেটিংস সেভ করুন" : "Save SEO Settings"}
         </button>
       </div>
     </form>
