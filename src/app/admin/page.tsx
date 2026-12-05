@@ -10,13 +10,15 @@ import {
   Coins,
   CreditCard,
   ExternalLink,
+  Eye,
   Globe,
+  KeyRound,
   Package,
   Palette,
+  PhoneCall,
   Plus,
   RefreshCw,
   RotateCcw,
-  ScanFace,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -24,15 +26,18 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import type { FaqEntry, SiteSettings } from "@/lib/site-settings";
-import type {
-  CountryRecord,
-  PackageRecord,
-  PartnerRecord,
-  PartnerType,
-  ProfileRecord,
+import {
+  BD_DIVISIONS,
+  getDistrictsForDivision,
+  type CountryRecord,
+  type PackageRecord,
+  type PartnerRecord,
+  type PartnerType,
+  type ProfileRecord,
 } from "@/lib/types";
 
 type AdminTab =
@@ -51,10 +56,17 @@ interface AdminProfileItem extends ProfileRecord {
   contacts_remaining: number;
   package_name_en: string | null;
   nid_number: string | null;
+  nid_image_url?: string | null;
+  nid_status?: string;
+  phone_verify_requested?: boolean;
+  phone_to_verify?: string | null;
+  review_note?: string | null;
+  submitted_at?: string | null;
   selfie_submitted: boolean;
   assigned_partner_name?: string | null;
   assigned_partner_type?: string | null;
   assigned_partner_code?: string | null;
+  assigned_partner_country?: string | null;
 }
 
 interface AdminStats {
@@ -63,6 +75,7 @@ interface AdminStats {
   totalBrides: number;
   totalGrooms: number;
   nidVerifiedCount: number;
+  phoneVerifiedCount?: number;
   faceVerifiedCount: number;
   featuredCount: number;
   suspendedCount: number;
@@ -119,10 +132,13 @@ export default function AdminPage() {
   const [partnerPhone, setPartnerPhone] = useState("+88017");
   const [partnerEmail, setPartnerEmail] = useState("");
   const [partnerCountry, setPartnerCountry] = useState("Bangladesh");
-  const [partnerDivision, setPartnerDivision] = useState("");
+  const [partnerDivision, setPartnerDivision] = useState("Dhaka");
   const [partnerDistrict, setPartnerDistrict] = useState("");
   const [partnerThana, setPartnerThana] = useState("");
+  const [partnerPassword, setPartnerPassword] = useState("");
+  const [partnerCountryFilter, setPartnerCountryFilter] = useState("All");
   const [addingPartner, setAddingPartner] = useState(false);
+  const [previewNidProfile, setPreviewNidProfile] = useState<AdminProfileItem | null>(null);
 
   // Admin inline login form state (when not logged in as admin)
   const [emailInput, setEmailInput] = useState("");
@@ -213,7 +229,7 @@ export default function AdminPage() {
 
   const updateProfileFlag = async (
     profileId: number,
-    patch: Record<string, boolean | number>,
+    patch: Record<string, boolean | number | string>,
     msg: string
   ) => {
     setBusyId(profileId);
@@ -304,6 +320,7 @@ export default function AdminPage() {
           division: partnerDivision.trim(),
           district: partnerDistrict.trim(),
           thana: partnerThana.trim(),
+          login_password: partnerPassword.trim(),
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -313,11 +330,12 @@ export default function AdminPage() {
       }
       setPartnerName("");
       setPartnerEmail("");
-      setPartnerDivision("");
+      setPartnerDivision("Dhaka");
       setPartnerDistrict("");
       setPartnerThana("");
+      setPartnerPassword("");
       await reloadOverview();
-      setNotice(`Added ${partnerType}: ${partnerName.trim()}`);
+      setNotice(`Added ${partnerType}: ${partnerName.trim()} (${partnerCountry})`);
     } finally {
       setAddingPartner(false);
     }
@@ -480,7 +498,7 @@ export default function AdminPage() {
     if (!matchesSearch) return false;
     if (filterMode === "featured") return p.is_featured;
     if (filterMode === "suspended") return Boolean(p.is_suspended);
-    if (filterMode === "unverified") return !p.nid_verified || !p.face_verified;
+    if (filterMode === "unverified") return !p.nid_verified || !p.phone_verified;
     return true;
   });
 
@@ -519,7 +537,7 @@ export default function AdminPage() {
           <KpiCard
             label={lang === "bn" ? "ভেরিফায়েড" : "Verified Status"}
             value={`${stats.nidVerifiedCount} NID`}
-            sub={`${stats.faceVerifiedCount} Face Verified`}
+            sub={`${stats.phoneVerifiedCount ?? 0} Phone Verified`}
           />
           <KpiCard
             label={lang === "bn" ? "মডারেশন" : "Moderation"}
@@ -703,7 +721,28 @@ export default function AdminPage() {
                           onClick={() =>
                             void updateProfileFlag(
                               p.id,
-                              { nid_verified: !p.nid_verified },
+                              { phone_verified: !p.phone_verified },
+                              `Updated Phone call verification for ${p.full_name}`
+                            )
+                          }
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                            p.phone_verified
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          Phone {p.phone_verified ? "✓" : "○"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() =>
+                            void updateProfileFlag(
+                              p.id,
+                              {
+                                nid_verified: !p.nid_verified,
+                                nid_status: !p.nid_verified ? "approved" : "rejected",
+                              },
                               `Updated NID badge for ${p.full_name}`
                             )
                           }
@@ -714,24 +753,6 @@ export default function AdminPage() {
                           }`}
                         >
                           NID {p.nid_verified ? "✓" : "○"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === p.id}
-                          onClick={() =>
-                            void updateProfileFlag(
-                              p.id,
-                              { face_verified: !p.face_verified },
-                              `Updated Face badge for ${p.full_name}`
-                            )
-                          }
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
-                            p.face_verified
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          Face {p.face_verified ? "✓" : "○"}
                         </button>
                       </div>
                     </td>
@@ -799,94 +820,171 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 2: VERIFICATION QUEUE */}
+      {/* TAB 2: VERIFICATION QUEUE (Phone Call + NID Card Photo) */}
       {tab === "verifications" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {profiles.map((p) => (
-            <div key={p.id} className="card-elevated rounded-2xl p-5 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-bold text-sm text-[#1F1622]">{p.full_name}</h3>
-                  <p className="text-xs text-[#6B5B6E]">
-                    {p.biodata_code} · {p.phone}
-                  </p>
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-pink-50/70 border border-pink-100 px-4 py-3 text-xs text-[#5C4B5E]">
+            {lang === "bn"
+              ? "কোনো OTP ছাড়াই ইউজারের ফোন নম্বরে সরাসরি কল করে যাচাই করুন এবং আপলোড করা NID কার্ডের ছবি দেখে Approve করুন।"
+              : "No OTP used: Call the member's phone number directly to verify, and inspect uploaded NID card pictures before approving."}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {profiles.map((p) => {
+              const targetPhone = p.phone_to_verify || p.phone;
+              return (
+                <div key={p.id} className="card-elevated rounded-2xl p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-sm text-[#1F1622] truncate">{p.full_name}</h3>
+                      <p className="text-xs text-[#6B5B6E]">
+                        {p.biodata_code} · {p.division}, {p.district}
+                      </p>
+                      <p className="text-[11px] text-[#6B5B6E] truncate">{p.email}</p>
+                    </div>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-[#FF4D8D] shrink-0">
+                      {p.gender}
+                    </span>
+                  </div>
+
+                  {/* Phone Call Check Box */}
+                  <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3 text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#1F1622] flex items-center gap-1.5">
+                        <PhoneCall className="w-3.5 h-3.5 text-[#FF4D8D]" />
+                        {targetPhone}
+                      </span>
+                      <a
+                        href={`tel:${targetPhone.replace(/\s+/g, "")}`}
+                        className="px-2.5 py-1 rounded-lg bg-[#1F1622] text-white text-[11px] font-bold hover:opacity-90"
+                      >
+                        Call Now
+                      </a>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-[11px] font-bold ${
+                          p.phone_verified ? "text-emerald-700" : "text-amber-700"
+                        }`}
+                      >
+                        {p.phone_verified ? "Phone Verified ✓" : "Awaiting Call Verification"}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busyId === p.id}
+                        onClick={() =>
+                          void updateProfileFlag(
+                            p.id,
+                            { phone_verified: !p.phone_verified },
+                            `${p.phone_verified ? "Revoked" : "Approved"} Phone call verification for ${p.full_name}`
+                          )
+                        }
+                        className={`px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                          p.phone_verified
+                            ? "bg-emerald-600 text-white"
+                            : "bg-white border border-amber-300 text-amber-900 hover:bg-amber-100"
+                        }`}
+                      >
+                        {p.phone_verified ? "Verified ✓ (Revoke)" : "Approve Call ✓"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* NID Card Number & Picture Box */}
+                  <div className="rounded-xl bg-pink-50/50 border border-pink-100 p-3 text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#1F1622]">
+                        NID: {p.nid_number || "Not submitted"}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          p.nid_verified
+                            ? "bg-emerald-100 text-emerald-800"
+                            : p.nid_status === "rejected"
+                              ? "bg-rose-100 text-rose-700"
+                              : p.nid_status === "pending"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {p.nid_verified
+                          ? "Approved"
+                          : p.nid_status === "pending"
+                            ? "Pending Review"
+                            : p.nid_status === "rejected"
+                              ? "Rejected"
+                              : "No Submission"}
+                      </span>
+                    </div>
+
+                    {p.nid_image_url ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewNidProfile(p)}
+                        className="w-full rounded-lg border border-pink-200 bg-white p-1.5 hover:border-[#FF4D8D] cursor-pointer group"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={p.nid_image_url}
+                          alt={`NID Card of ${p.full_name}`}
+                          className="w-full h-28 object-contain rounded"
+                        />
+                        <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#FF4D8D] group-hover:underline">
+                          <Eye className="w-3 h-3" />
+                          Click to Zoom NID Picture
+                        </span>
+                      </button>
+                    ) : (
+                      <p className="text-[11px] text-[#6B5B6E] italic">
+                        No NID card picture uploaded yet.
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busyId === p.id}
+                        onClick={() =>
+                          void updateProfileFlag(
+                            p.id,
+                            { nid_verified: true, nid_status: "approved", review_note: "" },
+                            `Approved NID for ${p.full_name}`
+                          )
+                        }
+                        className={`py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                          p.nid_verified
+                            ? "bg-emerald-600 text-white"
+                            : "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                        }`}
+                      >
+                        <BadgeCheck className="w-3.5 h-3.5" />
+                        {p.nid_verified ? "NID Approved ✓" : "Approve NID"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === p.id}
+                        onClick={() =>
+                          void updateProfileFlag(
+                            p.id,
+                            {
+                              nid_verified: false,
+                              nid_status: "rejected",
+                              review_note: "Please upload a clearer NID card picture.",
+                            },
+                            `Marked NID rejected/unverified for ${p.full_name}`
+                          )
+                        }
+                        className="py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Reject NID
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-50 text-[#FF4D8D]">
-                  {p.gender}
-                </span>
-              </div>
-
-              <div className="rounded-xl bg-pink-50/50 border border-pink-100 p-3 text-xs space-y-1">
-                <p>
-                  <strong>Submitted NID:</strong> {p.nid_number || "Not submitted yet"}
-                </p>
-                <p>
-                  <strong>Selfie Check:</strong>{" "}
-                  {p.selfie_submitted ? "Submitted" : "Manual / Pending"}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={busyId === p.id}
-                  onClick={() =>
-                    void updateProfileFlag(
-                      p.id,
-                      { phone_verified: !p.phone_verified },
-                      `Toggled Phone verification for ${p.full_name}`
-                    )
-                  }
-                  className={`py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
-                    p.phone_verified
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Phone
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === p.id}
-                  onClick={() =>
-                    void updateProfileFlag(
-                      p.id,
-                      { nid_verified: !p.nid_verified },
-                      `Toggled NID verification for ${p.full_name}`
-                    )
-                  }
-                  className={`py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
-                    p.nid_verified
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  <BadgeCheck className="w-3.5 h-3.5" />
-                  NID
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === p.id}
-                  onClick={() =>
-                    void updateProfileFlag(
-                      p.id,
-                      { face_verified: !p.face_verified },
-                      `Toggled Face verification for ${p.full_name}`
-                    )
-                  }
-                  className={`py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
-                    p.face_verified
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  <ScanFace className="w-3.5 h-3.5" />
-                  Face
-                </button>
-              </div>
-            </div>
-          ))}
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -1156,26 +1254,40 @@ export default function AdminPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Email</label>
+                <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                  Email (Partner Panel Login)
+                </label>
                 <input
                   type="email"
                   value={partnerEmail}
                   onChange={(e) => setPartnerEmail(e.target.value)}
-                  placeholder="branch@..."
+                  placeholder="partner@..."
                   className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">Country</label>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Country (পার্টনার কোন দেশের) *
+              </label>
               <select
                 value={partnerCountry}
-                onChange={(e) => setPartnerCountry(e.target.value)}
-                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white"
+                onChange={(e) => {
+                  const nextC = e.target.value;
+                  setPartnerCountry(nextC);
+                  if (nextC === "Bangladesh") {
+                    setPartnerDivision("Dhaka");
+                    setPartnerDistrict("");
+                  } else {
+                    setPartnerDivision("");
+                    setPartnerDistrict("");
+                  }
+                }}
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white font-semibold"
               >
                 {countries.map((c) => (
                   <option key={c.id} value={c.name_en}>
-                    {c.name_en}
+                    {c.name_en} ({c.name_bn})
                   </option>
                 ))}
               </select>
@@ -1185,25 +1297,58 @@ export default function AdminPage() {
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
                   Division / State
                 </label>
-                <input
-                  type="text"
-                  value={partnerDivision}
-                  onChange={(e) => setPartnerDivision(e.target.value)}
-                  placeholder="e.g. Dhaka"
-                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
-                />
+                {partnerCountry === "Bangladesh" ? (
+                  <select
+                    value={partnerDivision}
+                    onChange={(e) => {
+                      setPartnerDivision(e.target.value);
+                      setPartnerDistrict("");
+                    }}
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="">All Divisions (National)</option>
+                    {BD_DIVISIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={partnerDivision}
+                    onChange={(e) => setPartnerDivision(e.target.value)}
+                    placeholder="e.g. West Bengal"
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
                   District / City
                 </label>
-                <input
-                  type="text"
-                  value={partnerDistrict}
-                  onChange={(e) => setPartnerDistrict(e.target.value)}
-                  placeholder="e.g. Dhaka"
-                  className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
-                />
+                {partnerCountry === "Bangladesh" && partnerDivision ? (
+                  <select
+                    value={partnerDistrict}
+                    onChange={(e) => setPartnerDistrict(e.target.value)}
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="">Whole {partnerDivision} Division</option>
+                    {getDistrictsForDivision(partnerDivision).map((dist) => (
+                      <option key={dist} value={dist}>
+                        {dist}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={partnerDistrict}
+                    onChange={(e) => setPartnerDistrict(e.target.value)}
+                    placeholder="e.g. Dhaka / Kolkata"
+                    className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+                  />
+                )}
               </div>
             </div>
             <div>
@@ -1215,6 +1360,18 @@ export default function AdminPage() {
                 value={partnerThana}
                 onChange={(e) => setPartnerThana(e.target.value)}
                 placeholder="e.g. Mirpur, Mohammadpur, Savar"
+                className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                Partner Panel Password (default: partner1234)
+              </label>
+              <input
+                type="text"
+                value={partnerPassword}
+                onChange={(e) => setPartnerPassword(e.target.value)}
+                placeholder="Min 6 chars for /partner login"
                 className="w-full rounded-xl border border-pink-200 px-3 py-2 text-sm"
               />
             </div>
@@ -1232,20 +1389,51 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="lg:col-span-8 min-w-0 card-elevated rounded-2xl overflow-hidden">
+          <div className="lg:col-span-8 min-w-0 space-y-3">
+            <div className="card-elevated rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs">
+                <Globe className="w-4 h-4 text-[#FF4D8D]" />
+                <span className="font-bold text-[#1F1622]">Filter by Country:</span>
+                <select
+                  value={partnerCountryFilter}
+                  onChange={(e) => setPartnerCountryFilter(e.target.value)}
+                  className="rounded-xl border border-pink-200 bg-white px-3 py-1.5 text-xs font-semibold"
+                >
+                  <option value="All">All Countries ({partners.length})</option>
+                  {Array.from(new Set(partners.map((p) => p.country))).map((cty) => (
+                    <option key={cty} value={cty}>
+                      {cty} ({partners.filter((p) => p.country === cty).length})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Link
+                href="/partner"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open Partner Panel (/partner)
+              </Link>
+            </div>
+
+            <div className="card-elevated rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
+              <table className="w-full min-w-[680px] text-left text-xs sm:text-sm">
               <thead className="bg-pink-50/70 text-[#5C4B5E] border-b border-pink-100">
                 <tr>
-                  <th className="p-3.5 font-bold">Partner & Type</th>
-                  <th className="p-3.5 font-bold">Territory (Country / District / Thana)</th>
+                  <th className="p-3.5 font-bold">Partner & Login</th>
+                  <th className="p-3.5 font-bold">Country & Territory</th>
                   <th className="p-3.5 font-bold">Members</th>
                   <th className="p-3.5 font-bold">Status</th>
                   <th className="p-3.5 font-bold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-pink-100">
-                {partners.map((pt) => (
+                {partners
+                  .filter(
+                    (pt) => partnerCountryFilter === "All" || pt.country === partnerCountryFilter
+                  )
+                  .map((pt) => (
                   <tr key={pt.id} className={!pt.is_active ? "opacity-60 bg-slate-50" : ""}>
                     <td className="p-3.5">
                       <p className="font-bold text-[#1F1622]">{pt.name}</p>
@@ -1255,13 +1443,24 @@ export default function AdminPage() {
                         </span>{" "}
                         · {pt.partner_type}
                       </p>
-                      <p className="text-[11px] text-[#6B5B6E]">{pt.phone}</p>
+                      <p className="text-[11px] text-[#6B5B6E]">
+                        {pt.phone} {pt.email ? `· ${pt.email}` : ""}
+                      </p>
+                      {pt.has_login && (
+                        <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                          <KeyRound className="w-3 h-3" />
+                          /partner Login Active
+                        </span>
+                      )}
                     </td>
                     <td className="p-3.5 text-xs text-[#4A3B4D]">
-                      <p className="font-semibold">{pt.country}</p>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-50 border border-pink-200 text-[#1F1622] font-bold mb-1">
+                        <Globe className="w-3 h-3 text-[#FF4D8D]" />
+                        {pt.country}
+                      </span>
                       <p className="text-[#6B5B6E]">
                         {[pt.division, pt.district, pt.thana].filter(Boolean).join(" → ") ||
-                          "All Regions"}
+                          "All Regions (Country-wide)"}
                       </p>
                     </td>
                     <td className="p-3.5">
@@ -1302,6 +1501,7 @@ export default function AdminPage() {
                 ))}
               </tbody>
             </table>
+            </div>
             </div>
           </div>
         </div>
@@ -1376,6 +1576,76 @@ export default function AdminPage() {
           }}
           onError={(msg) => setNotice(msg)}
         />
+      )}
+
+      {/* NID Card Image Inspection Lightbox */}
+      {previewNidProfile && previewNidProfile.nid_image_url && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-pink-100 pb-3">
+              <div>
+                <h3 className="font-extrabold text-base text-[#1F1622]">
+                  NID Inspection — {previewNidProfile.full_name} ({previewNidProfile.biodata_code})
+                </h3>
+                <p className="text-xs text-[#6B5B6E]">
+                  NID Number: <strong>{previewNidProfile.nid_number || "—"}</strong> · Phone:{" "}
+                  {previewNidProfile.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewNidProfile(null)}
+                className="p-1.5 rounded-lg bg-pink-50 text-[#1F1622] hover:bg-pink-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 border border-pink-100 p-2 max-h-[60vh] overflow-auto flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewNidProfile.nid_image_url}
+                alt={`NID Card of ${previewNidProfile.full_name}`}
+                className="max-w-full max-h-[55vh] object-contain rounded-xl"
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await updateProfileFlag(
+                    previewNidProfile.id,
+                    {
+                      nid_verified: false,
+                      nid_status: "rejected",
+                      review_note: "Please upload a clearer NID card picture.",
+                    },
+                    `Rejected NID for ${previewNidProfile.full_name}`
+                  );
+                  setPreviewNidProfile(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer"
+              >
+                Reject NID
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await updateProfileFlag(
+                    previewNidProfile.id,
+                    { nid_verified: true, nid_status: "approved", review_note: "" },
+                    `Approved NID for ${previewNidProfile.full_name}`
+                  );
+                  setPreviewNidProfile(null);
+                }}
+                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 cursor-pointer"
+              >
+                Approve NID ✓
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

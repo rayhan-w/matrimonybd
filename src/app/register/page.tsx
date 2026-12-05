@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BadgeCheck,
   Building2,
   CheckCircle2,
   Globe,
@@ -15,10 +16,11 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import {
-  BD_DISTRICTS,
   BD_DIVISIONS,
   BD_THANAS,
   EDUCATION_LEVELS,
+  getDistrictsForDivision,
+  getThanasForDistrict,
   MARITAL_STATUSES,
   RELIGIONS,
   type CountryRecord,
@@ -85,6 +87,8 @@ export default function RegisterPage() {
     partner_expectations: "",
     photo_privacy: "public",
     photo_url: "",
+    nid_number: "",
+    nid_image_url: "",
   });
 
   const update = (key: string, val: string | number) => {
@@ -95,40 +99,65 @@ export default function RegisterPage() {
     countries.find((c) => c.name_en === form.country) || countries[0] || null;
 
   const availableDivisions =
-    selectedCountry && selectedCountry.divisions.length > 0
-      ? selectedCountry.divisions
-      : form.country === "Bangladesh"
-        ? [...BD_DIVISIONS]
+    form.country === "Bangladesh"
+      ? [...BD_DIVISIONS]
+      : selectedCountry && selectedCountry.divisions.length > 0
+        ? selectedCountry.divisions
         : [];
 
   const availableDistricts =
-    selectedCountry && selectedCountry.districts.length > 0
-      ? selectedCountry.districts
-      : form.country === "Bangladesh"
-        ? [...BD_DISTRICTS]
+    form.country === "Bangladesh"
+      ? getDistrictsForDivision(form.division)
+      : selectedCountry && selectedCountry.districts.length > 0
+        ? selectedCountry.districts
         : [];
 
   const availableThanas =
-    form.country === "Bangladesh" ? BD_THANAS[form.district] || [] : [];
+    form.country === "Bangladesh" ? getThanasForDistrict(form.district) : [];
+
+  const handleDivisionChange = (nextDiv: string) => {
+    const distList =
+      form.country === "Bangladesh"
+        ? getDistrictsForDivision(nextDiv)
+        : selectedCountry?.districts || [];
+    const nextDist = distList[0] || "";
+    const nextThana =
+      form.country === "Bangladesh" && nextDist
+        ? getThanasForDistrict(nextDist)[0] || ""
+        : "";
+
+    setForm((prev) => ({
+      ...prev,
+      division: nextDiv,
+      district: nextDist,
+      hometown: nextDist,
+      thana: nextThana,
+      current_city: nextThana
+        ? `${nextThana}, ${nextDist}`
+        : nextDist
+          ? `${nextDist}, ${prev.country}`
+          : prev.current_city,
+    }));
+  };
 
   const handleCountryChange = (nextCountryName: string) => {
     const found = countries.find((c) => c.name_en === nextCountryName);
     const nextDial = found?.dial_code || "+880";
     const nextDiv =
-      found && found.divisions.length > 0
-        ? found.divisions[0]
-        : nextCountryName === "Bangladesh"
-          ? "Dhaka"
+      nextCountryName === "Bangladesh"
+        ? "Dhaka"
+        : found && found.divisions.length > 0
+          ? found.divisions[0]
           : "";
     const nextDist =
-      found && found.districts.length > 0
-        ? found.districts[0]
-        : nextCountryName === "Bangladesh"
-          ? "Dhaka"
+      nextCountryName === "Bangladesh"
+        ? getDistrictsForDivision(nextDiv)[0] || "Dhaka"
+        : found && found.districts.length > 0
+          ? found.districts[0]
           : "";
     const nextThana =
       nextCountryName === "Bangladesh"
-        ? (BD_THANAS[nextDist] && BD_THANAS[nextDist][0]) || ""
+        ? getThanasForDistrict(nextDist)[0] || ""
         : "";
 
     setForm((prev) => ({
@@ -173,6 +202,26 @@ export default function RegisterPage() {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         update("photo_url", reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleNidUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      setError(
+        lang === "bn"
+          ? "এনআইডি কার্ডের ছবি ১ MB এর কম হতে হবে।"
+          : "NID card image must be under 1MB."
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        update("nid_image_url", reader.result);
       }
     };
     reader.readAsDataURL(file);
@@ -376,6 +425,11 @@ export default function RegisterPage() {
                   placeholder={selectedCountry?.phone_placeholder || "+88017XXXXXXXX"}
                   className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
                 />
+                <p className="text-[11px] text-[#6B5B6E] mt-1">
+                  {lang === "bn"
+                    ? "OTP লাগবে না — অ্যাডমিন / ডিভিশনাল পার্টনার কল করে নম্বর যাচাই করবেন।"
+                    : "No OTP required — Admin/Partner will call to verify your number."}
+                </p>
               </div>
 
               <div>
@@ -500,7 +554,7 @@ export default function RegisterPage() {
                 {availableDivisions.length > 0 ? (
                   <select
                     value={form.division}
-                    onChange={(e) => update("division", e.target.value)}
+                    onChange={(e) => handleDivisionChange(e.target.value)}
                     className="w-full rounded-xl border border-pink-200 px-3 py-2.5 text-sm bg-white"
                   >
                     {availableDivisions.map((d) => (
@@ -618,13 +672,12 @@ export default function RegisterPage() {
                   <div className="text-xs">
                     <p className="font-bold text-indigo-950">
                       {lang === "bn"
-                        ? "অটো-অ্যাসাইনড লোকাল পার্টনার:"
-                        : "Auto-Assigned Local Coordinator:"}{" "}
-                      {matchedPartner.name}
+                        ? `অটো ক্যাপশন (${form.division || form.country}): ${matchedPartner.name}`
+                        : `Auto-Assigned (${form.division || form.country}): ${matchedPartner.name}`}
                     </p>
                     <p className="text-indigo-700 mt-0.5">
                       {matchedPartner.partner_type} ({matchedPartner.partner_code}) ·{" "}
-                      {matchedPartner.phone}
+                      {matchedPartner.country} · {matchedPartner.phone}
                     </p>
                   </div>
                 </div>
@@ -817,6 +870,56 @@ export default function RegisterPage() {
                     Phone & email are always private until unlocked.
                   </p>
                 </div>
+              </div>
+
+              {/* Optional NID Card Photo Upload */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                  <BadgeCheck className="w-4 h-4 text-emerald-600" />
+                  {lang === "bn"
+                    ? "এনআইডি কার্ড যাচাই (ঐচ্ছিক — ড্যাশবোর্ড থেকেও দেয়া যাবে)"
+                    : "NID Card Verification (Optional — can also upload later in Dashboard)"}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#5C4B5E] mb-1">
+                      {lang === "bn" ? "NID নম্বর" : "NID Number"}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.nid_number}
+                      onChange={(e) => update("nid_number", e.target.value)}
+                      placeholder="10 / 13 / 17 digit NID"
+                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#5C4B5E] mb-1">
+                      {lang === "bn" ? "NID কার্ডের ছবি আপলোড" : "Upload NID Card Picture"}
+                    </label>
+                    <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-400 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 cursor-pointer hover:bg-emerald-50">
+                      <Upload className="w-4 h-4" />
+                      {form.nid_image_url
+                        ? lang === "bn"
+                          ? "NID ছবি যুক্ত হয়েছে (পরিবর্তন)"
+                          : "NID Card Attached (Change)"
+                        : lang === "bn"
+                          ? "NID কার্ড ছবি দিন"
+                          : "Upload NID Pic"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleNidUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+                <p className="text-[11px] text-emerald-800/80">
+                  {lang === "bn"
+                    ? "আপনার NID কার্ডের ছবি ও মোবাইল নম্বর অ্যাডমিন প্যানেলে যাবে—যাচাই করে অ্যাপ্রুভ করা হবে। আলাদা ফেস ভেরিফিকেশন লাগবে না।"
+                    : "Your NID card image and phone number go to Admin review for approval. Separate face verification is not required."}
+                </p>
               </div>
             </div>
           )}

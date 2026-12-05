@@ -9,6 +9,7 @@ import {
   BD_DISTRICTS,
   BD_DIVISIONS,
   EDUCATION_LEVELS,
+  getDistrictsForDivision,
   MARITAL_STATUSES,
   RELIGIONS,
   type CountryRecord,
@@ -36,7 +37,6 @@ function BrowseProfilesContent() {
     searchParams.get("verifiedOnly") === "true"
   );
   const [nidOnly, setNidOnly] = useState(searchParams.get("nidOnly") === "true");
-  const [faceOnly, setFaceOnly] = useState(searchParams.get("faceOnly") === "true");
   const [sort, setSort] = useState(searchParams.get("sort") || "active");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
@@ -72,7 +72,6 @@ function BrowseProfilesContent() {
     if (q.trim()) params.set("q", q.trim());
     if (verifiedOnly) params.set("verifiedOnly", "true");
     if (nidOnly) params.set("nidOnly", "true");
-    if (faceOnly) params.set("faceOnly", "true");
     if (sort) params.set("sort", sort);
 
     fetch(`/api/profiles?${params.toString()}`, { cache: "no-store" })
@@ -102,7 +101,6 @@ function BrowseProfilesContent() {
     q,
     verifiedOnly,
     nidOnly,
-    faceOnly,
     sort,
   ]);
 
@@ -119,7 +117,6 @@ function BrowseProfilesContent() {
     setQ("");
     setVerifiedOnly(false);
     setNidOnly(false);
-    setFaceOnly(false);
     setSort("active");
     router.replace("/profiles");
   };
@@ -303,7 +300,16 @@ function BrowseProfilesContent() {
             </label>
             <select
               value={division}
-              onChange={(e) => setDivision(e.target.value)}
+              onChange={(e) => {
+                const nextDiv = e.target.value;
+                setDivision(nextDiv);
+                if (nextDiv !== "Any") {
+                  const allowed = getDistrictsForDivision(nextDiv);
+                  if (district !== "Any" && !allowed.includes(district)) {
+                    setDistrict("Any");
+                  }
+                }
+              }}
               className="w-full rounded-xl border border-pink-200 bg-white px-3 py-2 text-sm"
             >
               <option value="Any">{t.quickSearch.any}</option>
@@ -326,7 +332,7 @@ function BrowseProfilesContent() {
               className="w-full rounded-xl border border-pink-200 bg-white px-3 py-2 text-sm"
             >
               <option value="Any">{t.quickSearch.any}</option>
-              {BD_DISTRICTS.map((d) => (
+              {(division !== "Any" ? getDistrictsForDivision(division) : BD_DISTRICTS).map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -395,15 +401,6 @@ function BrowseProfilesContent() {
                 className="accent-[#FF4D8D] rounded"
               />
               {t.browse.nidVerified}
-            </label>
-            <label className="flex items-center gap-2 text-xs text-[#4A3B4D] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={faceOnly}
-                onChange={(e) => setFaceOnly(e.target.checked)}
-                className="accent-[#FF4D8D] rounded"
-              />
-              {t.browse.faceVerified}
             </label>
           </div>
         </aside>

@@ -57,7 +57,7 @@ export function ProfileCard({ profile, onShortlistChange }: ProfileCardProps) {
     }
   };
 
-  const isFullyVerified = profile.nid_verified && profile.face_verified;
+  const isFullyVerified = profile.nid_verified && profile.phone_verified;
 
   return (
     <div className="card-elevated rounded-2xl overflow-hidden flex flex-col group hover:-translate-y-0.5 transition-all duration-200">
@@ -78,13 +78,13 @@ export function ProfileCard({ profile, onShortlistChange }: ProfileCardProps) {
           <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/95 text-[#1F1622] shadow-sm">
             {profile.biodata_code}
           </span>
-          {(profile.nid_verified || profile.face_verified) && (
+          {(profile.nid_verified || profile.phone_verified) && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500 text-white shadow-sm">
               <BadgeCheck className="w-3.5 h-3.5" />
               {isFullyVerified
                 ? lang === "bn"
-                  ? "NID ও ফেস ভেরিফায়েড"
-                  : "NID & Face Verified"
+                  ? "NID ও ফোন ভেরিফায়েড"
+                  : "NID & Phone Verified"
                 : t.featured.verified}
             </span>
           )}
@@ -137,10 +137,10 @@ export function ProfileCard({ profile, onShortlistChange }: ProfileCardProps) {
               {profile.age} {t.featured.years} · {profile.height} · {profile.marital_status}
             </p>
           </div>
-          {profile.face_verified && (
+          {(profile.phone_verified && profile.nid_verified) && (
             <ShieldCheck
               className="w-4 h-4 text-emerald-600 shrink-0 mt-1"
-              aria-label="Face verified"
+              aria-label="Verified member"
             />
           )}
         </div>

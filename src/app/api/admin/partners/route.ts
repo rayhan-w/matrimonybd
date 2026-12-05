@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUserId } from "@/lib/auth";
+import { getSessionUserId, hashPassword } from "@/lib/auth";
 import { ensureDbReady, isAdminUser, mapPartnerRow, persistDb } from "@/lib/db";
 import type { PartnerType } from "@/lib/types";
 
@@ -18,7 +18,8 @@ export async function GET() {
 
   const rows = db
     .prepare(
-      `SELECT pt.*, COUNT(p.id) as assigned_count
+      `SELECT pt.*, COUNT(p.id) as assigned_count,
+              EXISTS(SELECT 1 FROM users u WHERE u.partner_id = pt.id OR (pt.email != '' AND LOWER(u.email) = LOWER(pt.email))) as has_login
        FROM partners pt
        LEFT JOIN profiles p ON p.assigned_partner_id = pt.id
        GROUP BY pt.id
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
     division?: string;
     district?: string;
     thana?: string;
+    login_password?: string;
   };
 
   const name = (body.name || "").trim();
@@ -87,10 +89,33 @@ export async function POST(request: Request) {
       (body.thana || "").trim()
     );
 
+  const partnerId = Number(res.lastInsertRowid);
+  const cleanEmail = (body.email || "").trim().toLowerCase();
+  const rawPassword = (body.login_password || "").trim();
+
+  if (cleanEmail) {
+    const existingUser = db
+      .prepare("SELECT id FROM users WHERE LOWER(email) = ?")
+      .get(cleanEmail) as { id: number } | undefined;
+    const pwd = rawPassword.length >= 6 ? rawPassword : "partner1234";
+    if (!existingUser) {
+      const phoneTaken = db.prepare("SELECT id FROM users WHERE phone = ?").get(phone);
+      const loginPhone = phoneTaken ? `${phone}-P${partnerId}` : phone;
+      db.prepare(
+        `INSERT INTO users (email, phone, password_hash, role, partner_id, interests_remaining, contacts_remaining)
+         VALUES (?, ?, ?, 'partner', ?, 0, 0)`
+      ).run(cleanEmail, loginPhone, hashPassword(pwd), partnerId);
+    }
+  }
+
   await persistDb();
   const created = db
-    .prepare("SELECT *, 0 as assigned_count FROM partners WHERE id = ?")
-    .get(Number(res.lastInsertRowid));
+    .prepare(
+      `SELECT *, 0 as assigned_count,
+              EXISTS(SELECT 1 FROM users u WHERE u.partner_id = partners.id) as has_login
+       FROM partners WHERE id = ?`
+    )
+    .get(partnerId);
 
   return NextResponse.json(
     { ok: true, partner: created ? mapPartnerRow(created) : null },
@@ -115,6 +140,7 @@ export async function PATCH(request: Request) {
     division?: string;
     district?: string;
     thana?: string;
+    login_password?: string;
   };
 
   if (!body.id) {
@@ -144,6 +170,32 @@ export async function PATCH(request: Request) {
     body.id
   );
 
+  if (body.login_password && body.login_password.trim().length >= 6) {
+    const pt = db
+      .prepare("SELECT id, email, phone FROM partners WHERE id = ?")
+      .get(body.id) as { id: number; email: string; phone: string } | undefined;
+    if (pt) {
+      const loginRow = db
+        .prepare("SELECT id FROM users WHERE partner_id = ? OR (email != '' AND LOWER(email) = LOWER(?))")
+        .get(pt.id, pt.email) as { id: number } | undefined;
+      const newHash = hashPassword(body.login_password.trim());
+      if (loginRow) {
+        db.prepare("UPDATE users SET password_hash = ?, role = 'partner', partner_id = ? WHERE id = ?").run(
+          newHash,
+          pt.id,
+          loginRow.id
+        );
+      } else if (pt.email) {
+        const phoneTaken = db.prepare("SELECT id FROM users WHERE phone = ?").get(pt.phone);
+        const loginPhone = phoneTaken ? `${pt.phone}-P${pt.id}` : pt.phone;
+        db.prepare(
+          `INSERT INTO users (email, phone, password_hash, role, partner_id, interests_remaining, contacts_remaining)
+           VALUES (?, ?, ?, 'partner', ?, 0, 0)`
+        ).run(pt.email.toLowerCase(), loginPhone, newHash, pt.id);
+      }
+    }
+  }
+
   await persistDb();
   return NextResponse.json({ ok: true });
 }
@@ -162,6 +214,7 @@ export async function DELETE(request: Request) {
   }
 
   db.prepare("UPDATE profiles SET assigned_partner_id = NULL WHERE assigned_partner_id = ?").run(id);
+  db.prepare("DELETE FROM users WHERE role = 'partner' AND partner_id = ?").run(id);
   db.prepare("DELETE FROM partners WHERE id = ?").run(id);
   await persistDb();
   return NextResponse.json({ ok: true });

@@ -33,7 +33,7 @@ export function Footer() {
           <p className="text-sm leading-relaxed text-pink-100/70">{aboutText}</p>
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 bg-emerald-950/50 border border-emerald-800/50 px-2.5 py-1 rounded-full">
             <ShieldCheck className="w-3.5 h-3.5" />
-            {lang === "bn" ? "নিরাপদ ও ভেরিফায়েড প্ল্যাটফর্ম" : "NID & Face Verified Platform"}
+            {lang === "bn" ? "নিরাপদ ও ভেরিফায়েড প্ল্যাটফর্ম" : "NID & Phone Verified Platform"}
           </div>
         </div>
 

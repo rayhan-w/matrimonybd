@@ -96,7 +96,7 @@ export async function POST(request: Request) {
         ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, 1, 0, 0, 0,
+        ?, ?, ?, 0, 0, 0, 0,
         ?
       )`
     ).run(
@@ -142,6 +142,22 @@ export async function POST(request: Request) {
       body.photo_url ? String(body.photo_url) : null,
       body.photo_privacy === "protected" ? "protected" : "public",
       matchedPartner ? matchedPartner.id : null
+    );
+
+    const nidNum = String(body.nid_number || "").replace(/\D/g, "");
+    const nidImg = body.nid_image_url ? String(body.nid_image_url).trim() : null;
+    const hasNidSubmission = Boolean(nidNum || nidImg);
+    db.prepare(
+      `INSERT INTO verifications (
+         user_id, nid_number, nid_image_url, nid_status,
+         phone_otp_verified, phone_verify_requested, phone_to_verify, submitted_at
+       ) VALUES (?, ?, ?, ?, 0, 1, ?, datetime('now'))`
+    ).run(
+      userId,
+      nidNum || null,
+      nidImg || null,
+      hasNidSubmission ? "pending" : "none",
+      phone
     );
 
     await persistDb();

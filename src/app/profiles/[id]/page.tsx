@@ -15,7 +15,6 @@ import {
   MapPin,
   MessageCircle,
   Phone,
-  ScanFace,
   Send,
   ShieldCheck,
   Sparkles,
@@ -253,10 +252,10 @@ function ProfileDetailContent() {
             <span className="px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-[#1F1622]">
               {t.profileDetail.managedBy}: {profile.managed_by}
             </span>
-            {profile.face_verified && (
+            {profile.phone_verified && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500 text-white text-xs font-semibold">
-                <ScanFace className="w-3.5 h-3.5" />
-                {t.labels.faceVerified}
+                <Phone className="w-3.5 h-3.5" />
+                {t.labels.phoneVerified}
               </span>
             )}
             {profile.nid_verified && (
@@ -482,7 +481,6 @@ function ProfileDetailContent() {
             <div className="space-y-2.5 text-sm">
               <VerifyRow label={t.labels.phoneVerified} ok={profile.phone_verified} pendingText={t.labels.pending} />
               <VerifyRow label={t.labels.nidVerified} ok={profile.nid_verified} pendingText={t.labels.pending} />
-              <VerifyRow label={t.labels.faceVerified} ok={profile.face_verified} pendingText={t.labels.pending} />
             </div>
           </div>
 

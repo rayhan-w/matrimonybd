@@ -1,3 +1,9 @@
+import {
+  BD_ALL_DISTRICTS,
+  BD_ALL_DIVISIONS,
+  BD_DISTRICT_THANAS,
+} from "./bd-locations";
+
 export type Language = "en" | "bn";
 
 export interface CountryRecord {
@@ -29,6 +35,7 @@ export interface PartnerRecord {
   thana: string;
   is_active: boolean;
   assigned_count?: number;
+  has_login?: boolean;
   created_at: string;
 }
 
@@ -53,6 +60,7 @@ export interface UserPublic {
   email: string;
   phone: string;
   role: string;
+  partner_id?: number | null;
   active_package_id: number | null;
   package_name_en?: string | null;
   package_name_bn?: string | null;
@@ -135,71 +143,18 @@ export interface MessageItem {
   created_at: string;
 }
 
-export const BD_DIVISIONS = [
-  "Dhaka",
-  "Chattogram",
-  "Sylhet",
-  "Rajshahi",
-  "Khulna",
-  "Barishal",
-  "Rangpur",
-  "Mymensingh",
-] as const;
+export {
+  BD_DIVISION_DISTRICTS,
+  getDistrictsForDivision,
+  getDivisionForDistrict,
+  getThanasForDistrict,
+} from "./bd-locations";
 
-export const BD_DISTRICTS = [
-  "Dhaka",
-  "Gazipur",
-  "Narayanganj",
-  "Chattogram",
-  "Cox's Bazar",
-  "Cumilla",
-  "Sylhet",
-  "Moulvibazar",
-  "Rajshahi",
-  "Bogura",
-  "Khulna",
-  "Jashore",
-  "Barishal",
-  "Rangpur",
-  "Dinajpur",
-  "Mymensingh",
-  "Tangail",
-  "Noakhali",
-] as const;
+export const BD_DIVISIONS = BD_ALL_DIVISIONS;
 
-export const BD_THANAS: Record<string, string[]> = {
-  Dhaka: [
-    "Dhanmondi",
-    "Gulshan",
-    "Banani",
-    "Uttara",
-    "Mirpur",
-    "Mohammadpur",
-    "Motijheel",
-    "Badda",
-    "Rampura",
-    "Khilgaon",
-    "Savar",
-    "Keraniganj",
-  ],
-  Gazipur: ["Gazipur Sadar", "Tongi", "Sreepur", "Kaliakair", "Kapasia"],
-  Narayanganj: ["Narayanganj Sadar", "Fatullah", "Siddhirganj", "Sonargaon", "Rupganj"],
-  Chattogram: ["Kotwali", "Panchlaish", "Khulshi", "Halishahar", "Pahartali", "Patenga", "Agrabad"],
-  "Cox's Bazar": ["Cox's Bazar Sadar", "Teknaf", "Ukhiya", "Chakaria", "Ramu"],
-  Cumilla: ["Cumilla Sadar", "Daudkandi", "Chandina", "Laksam", "Chauddagram"],
-  Sylhet: ["Sylhet Sadar", "Zindabazar", "Beanibazar", "Golapganj", "Biswanath"],
-  Moulvibazar: ["Moulvibazar Sadar", "Sreemangal", "Kulaura", "Barlekha"],
-  Rajshahi: ["Boalia", "Rajpara", "Motihar", "Shah Makhdum", "Paba"],
-  Bogura: ["Bogura Sadar", "Sherpur", "Shibganj", "Dupchanchia"],
-  Khulna: ["Khulna Sadar", "Sonadanga", "Khalishpur", "Daulatpur"],
-  Jashore: ["Jashore Sadar", "Benapole", "Jhikargachha", "Abhaynagar"],
-  Barishal: ["Barishal Sadar", "Bakerganj", "Banaripara", "Mehendiganj"],
-  Rangpur: ["Rangpur Sadar", "Mithapukur", "Pirganj", "Badarganj"],
-  Dinajpur: ["Dinajpur Sadar", "Birganj", "Parbatipur", "Fulbari"],
-  Mymensingh: ["Mymensingh Sadar", "Trishal", "Bhaluka", "Muktagachha"],
-  Tangail: ["Tangail Sadar", "Mirzapur", "Madhupur", "Sakhipur"],
-  Noakhali: ["Noakhali Sadar", "Begumganj", "Companiganj", "Chatkhil"],
-};
+export const BD_DISTRICTS = BD_ALL_DISTRICTS;
+
+export const BD_THANAS: Record<string, string[]> = BD_DISTRICT_THANAS;
 
 export const RELIGIONS = ["Islam", "Hinduism", "Buddhism", "Christianity"] as const;
 

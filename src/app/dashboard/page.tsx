@@ -11,9 +11,10 @@ import {
   Inbox,
   MessageCircle,
   Phone,
-  ScanFace,
+  PhoneCall,
   Send,
   ShieldCheck,
+  Upload,
   UserCog,
   X,
 } from "lucide-react";
@@ -53,17 +54,38 @@ export default function DashboardPage() {
 
   // Verification state
   const [nidInput, setNidInput] = useState("");
+  const [nidImageInput, setNidImageInput] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
+  const [verificationInfo, setVerificationInfo] = useState<{
+    nid_number: string | null;
+    nid_image_url: string | null;
+    nid_status: string;
+    phone_verify_requested: boolean;
+    phone_to_verify: string | null;
+    review_note: string | null;
+  } | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
-    const [intRes, shortRes, contactRes, msgRes] = await Promise.all([
+    const [intRes, shortRes, contactRes, msgRes, verRes] = await Promise.all([
       fetch("/api/interests", { cache: "no-store" }),
       fetch("/api/shortlist", { cache: "no-store" }),
       fetch("/api/contacts/unlock", { cache: "no-store" }),
       fetch("/api/messages", { cache: "no-store" }),
+      fetch("/api/verification", { cache: "no-store" }),
     ]);
+
+    if (verRes.ok) {
+      const vd = (await verRes.json()) as {
+        verification: typeof verificationInfo;
+      };
+      setVerificationInfo(vd.verification);
+      if (vd.verification?.nid_number) setNidInput(vd.verification.nid_number);
+      if (vd.verification?.nid_image_url) setNidImageInput(vd.verification.nid_image_url);
+      if (vd.verification?.phone_to_verify) setPhoneInput(vd.verification.phone_to_verify);
+    }
 
     if (intRes.ok) {
       const d = (await intRes.json()) as {
@@ -104,8 +126,20 @@ export default function DashboardPage() {
       fetch("/api/shortlist", { cache: "no-store" }),
       fetch("/api/contacts/unlock", { cache: "no-store" }),
       fetch("/api/messages", { cache: "no-store" }),
-    ]).then(async ([intRes, shortRes, contactRes, msgRes]) => {
+      fetch("/api/verification", { cache: "no-store" }),
+    ]).then(async ([intRes, shortRes, contactRes, msgRes, verRes]) => {
       if (!active) return;
+      if (verRes.ok) {
+        const vd = (await verRes.json()) as {
+          verification: typeof verificationInfo;
+        };
+        if (active && vd.verification) {
+          setVerificationInfo(vd.verification);
+          if (vd.verification.nid_number) setNidInput(vd.verification.nid_number);
+          if (vd.verification.nid_image_url) setNidImageInput(vd.verification.nid_image_url);
+          if (vd.verification.phone_to_verify) setPhoneInput(vd.verification.phone_to_verify);
+        }
+      }
       if (intRes.ok) {
         const d = (await intRes.json()) as {
           received: InterestItem[];
@@ -194,23 +228,54 @@ export default function DashboardPage() {
     }
   };
 
-  const handleVerify = async (type: "nid" | "face" | "phone") => {
+  const handleNidFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      setStatusMsg(
+        lang === "bn"
+          ? "NID কার্ডের ছবি ১ MB এর কম হতে হবে।"
+          : "NID image must be under 1MB."
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setNidImageInput(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleVerify = async (type: "nid" | "phone") => {
     setVerifying(true);
     setStatusMsg(null);
     try {
       const res = await fetch("/api/verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, nidNumber: nidInput }),
+        body: JSON.stringify({
+          type,
+          nidNumber: nidInput,
+          nidImageUrl: nidImageInput,
+          phoneNumber: phoneInput || user?.phone,
+        }),
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setStatusMsg(data.error || "Verification failed");
+        setStatusMsg(data.error || "Verification request failed");
         return;
       }
-      await refreshSession();
+      await Promise.all([refreshSession(), loadDashboardData()]);
       setStatusMsg(
-        lang === "bn" ? "ভেরিফিকেশন সম্পন্ন হয়েছে!" : "Verification badge updated!"
+        type === "nid"
+          ? lang === "bn"
+            ? "আপনার NID কার্ডের ছবি ও নম্বর অ্যাডমিন প্যানেলে পাঠানো হয়েছে। যাচাই শেষে অ্যাপ্রুভ হবে।"
+            : "Your NID card picture and number have been submitted to Admin for review."
+          : lang === "bn"
+            ? "আপনার ফোন নম্বর অ্যাডমিন প্যানেলে পাঠানো হয়েছে—কল করে যাচাই শেষে অ্যাপ্রুভ করা হবে।"
+            : "Phone number submitted—Admin or your Regional Partner will call to verify."
       );
     } finally {
       setVerifying(false);
@@ -358,28 +423,26 @@ export default function DashboardPage() {
                 className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                   myProfile?.phone_verified
                     ? "bg-emerald-100 text-emerald-800"
-                    : "bg-slate-100 text-slate-600"
+                    : "bg-amber-100 text-amber-800"
                 }`}
               >
-                Phone {myProfile?.phone_verified ? "✓" : "○"}
+                Phone {myProfile?.phone_verified ? "✓" : "Pending"}
               </span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                   myProfile?.nid_verified
                     ? "bg-emerald-100 text-emerald-800"
-                    : "bg-slate-100 text-slate-600"
+                    : verificationInfo?.nid_status === "pending"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-slate-100 text-slate-600"
                 }`}
               >
-                NID {myProfile?.nid_verified ? "✓" : "○"}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                  myProfile?.face_verified
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                Face {myProfile?.face_verified ? "✓" : "○"}
+                NID{" "}
+                {myProfile?.nid_verified
+                  ? "✓"
+                  : verificationInfo?.nid_status === "pending"
+                    ? "In Review"
+                    : "○"}
               </span>
             </div>
           </div>
@@ -690,46 +753,164 @@ export default function DashboardPage() {
       {/* TAB: VERIFICATION CENTER */}
       {tab === "verification" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Card 1: Phone Call Verification (No OTP) */}
           <div className="card-elevated rounded-2xl p-6 space-y-4">
-            <h3 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
-              <BadgeCheck className="w-5 h-5 text-emerald-600" />
-              Bangladesh NID Verification
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
+                <PhoneCall className="w-5 h-5 text-[#FF4D8D]" />
+                {lang === "bn" ? "ফোন কল ভেরিফিকেশন (OTP ছাড়া)" : "Phone Call Verification (No OTP)"}
+              </h3>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  myProfile?.phone_verified
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {myProfile?.phone_verified
+                  ? lang === "bn"
+                    ? "ভেরিফায়েড ✓"
+                    : "Verified ✓"
+                  : lang === "bn"
+                    ? "অ্যাডমিন কলের অপেক্ষায়"
+                    : "Pending Admin Call"}
+              </span>
+            </div>
             <p className="text-xs text-[#6B5B6E]">
-              Enter your 10, 13, or 17 digit National ID number to earn the trusted NID Verified badge.
+              {lang === "bn"
+                ? "আপনার মোবাইল নম্বরে কোনো OTP কোড যাবে না। অ্যাডমিন বা আঞ্চলিক পার্টনার সরাসরি কল দিয়ে যাচাই করে অ্যাপ্রুভ করবেন।"
+                : "No SMS OTP is required. Our Admin or Regional Partner will call your mobile number to confirm and approve."}
             </p>
+            <div>
+              <label className="block text-xs font-semibold text-[#5C4B5E] mb-1">
+                {lang === "bn" ? "আপনার মোবাইল নম্বর" : "Mobile Number to Verify"}
+              </label>
+              <input
+                type="tel"
+                value={phoneInput || user.phone}
+                onChange={(e) => setPhoneInput(e.target.value)}
+                disabled={Boolean(myProfile?.phone_verified)}
+                placeholder="+88017..."
+                className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm disabled:bg-slate-50"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={verifying || Boolean(myProfile?.phone_verified)}
+              onClick={() => void handleVerify("phone")}
+              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#1F1622] text-white cursor-pointer disabled:opacity-50"
+            >
+              {myProfile?.phone_verified
+                ? lang === "bn"
+                  ? "ফোন ভেরিফায়েড ✓"
+                  : "Phone Verified ✓"
+                : verificationInfo?.phone_verify_requested
+                  ? lang === "bn"
+                    ? "নম্বর পাঠানো আছে — পুনরায় রিকোয়েস্ট দিন"
+                    : "Update Call Verification Request"
+                  : lang === "bn"
+                    ? "কল ভেরিফিকেশন রিকোয়েস্ট দিন"
+                    : "Request Verification Call"}
+            </button>
+          </div>
+
+          {/* Card 2: NID Card Photo & Number Submission */}
+          <div className="card-elevated rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
+                <BadgeCheck className="w-5 h-5 text-emerald-600" />
+                {lang === "bn" ? "NID কার্ডের ছবি ও নম্বর যাচাই" : "NID Card Picture Verification"}
+              </h3>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  myProfile?.nid_verified
+                    ? "bg-emerald-100 text-emerald-800"
+                    : verificationInfo?.nid_status === "rejected"
+                      ? "bg-rose-100 text-rose-800"
+                      : verificationInfo?.nid_status === "pending"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {myProfile?.nid_verified
+                  ? "Approved ✓"
+                  : verificationInfo?.nid_status === "rejected"
+                    ? "Rejected"
+                    : verificationInfo?.nid_status === "pending"
+                      ? "Pending Review"
+                      : "Not Submitted"}
+              </span>
+            </div>
+
+            <p className="text-xs text-[#6B5B6E]">
+              {lang === "bn"
+                ? "আপনার জাতীয় পরিচয়পত্রের (NID) নম্বর ও কার্ডের পরিষ্কার ছবি দিন। অ্যাডমিন প্যানেল থেকে যাচাই করে অ্যাপ্রুভ করা হবে। আলাদা ফেস ভেরিফিকেশন লাগবে না।"
+                : "Submit your NID number and a clear photo of your NID card. Admin will inspect the card photo and approve it—no separate face check needed."}
+            </p>
+
+            {verificationInfo?.review_note && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+                <strong>Admin Note:</strong> {verificationInfo.review_note}
+              </div>
+            )}
+
             <input
               type="text"
               value={nidInput}
               onChange={(e) => setNidInput(e.target.value)}
-              placeholder="e.g. 1997269123456"
-              className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm"
+              disabled={Boolean(myProfile?.nid_verified)}
+              placeholder="10, 13, or 17 digit NID Number (e.g. 1997269123456)"
+              className="w-full rounded-xl border border-pink-200 px-3.5 py-2.5 text-sm disabled:bg-slate-50"
             />
+
+            <div className="space-y-2">
+              <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-pink-300 bg-pink-50/40 px-4 py-3 text-xs font-bold text-[#FF4D8D] cursor-pointer hover:bg-pink-50">
+                <Upload className="w-4 h-4" />
+                {nidImageInput
+                  ? lang === "bn"
+                    ? "NID কার্ডের ছবি পরিবর্তন করুন"
+                    : "Change NID Card Picture"
+                  : lang === "bn"
+                    ? "NID কার্ডের ছবি আপলোড করুন (JPG/PNG)"
+                    : "Upload NID Card Picture (JPG/PNG)"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={Boolean(myProfile?.nid_verified)}
+                  onChange={handleNidFileChange}
+                  className="hidden"
+                />
+              </label>
+
+              {nidImageInput && (
+                <div className="rounded-xl border border-pink-100 bg-white p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={nidImageInput}
+                    alt="NID Card Preview"
+                    className="w-full max-h-40 object-contain rounded-lg"
+                  />
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               disabled={verifying || Boolean(myProfile?.nid_verified)}
               onClick={() => void handleVerify("nid")}
               className="px-5 py-2.5 rounded-xl text-xs font-bold text-white brand-gradient cursor-pointer disabled:opacity-50"
             >
-              {myProfile?.nid_verified ? "NID Verified ✓" : "Verify NID"}
-            </button>
-          </div>
-
-          <div className="card-elevated rounded-2xl p-6 space-y-4">
-            <h3 className="font-bold text-base text-[#1F1622] flex items-center gap-2">
-              <ScanFace className="w-5 h-5 text-[#FF4D8D]" />
-              Face & Selfie Verification
-            </h3>
-            <p className="text-xs text-[#6B5B6E]">
-              Confirm live identity check to prevent fake profiles and increase family responses by 3x.
-            </p>
-            <button
-              type="button"
-              disabled={verifying || Boolean(myProfile?.face_verified)}
-              onClick={() => void handleVerify("face")}
-              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#1F1622] text-white cursor-pointer disabled:opacity-50"
-            >
-              {myProfile?.face_verified ? "Face Verified ✓" : "Complete Face Verification"}
+              {myProfile?.nid_verified
+                ? lang === "bn"
+                  ? "NID অ্যাপ্রুভ হয়েছে ✓"
+                  : "NID Approved ✓"
+                : verificationInfo?.nid_status === "pending"
+                  ? lang === "bn"
+                    ? "পুনরায় NID ছবি সাবমিট করুন"
+                    : "Update NID Submission"
+                  : lang === "bn"
+                    ? "অ্যাডমিন যাচাইয়ের জন্য পাঠান"
+                    : "Submit NID for Admin Approval"}
             </button>
           </div>
         </div>

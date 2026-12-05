@@ -75,9 +75,17 @@ export function Navbar() {
           })}
           {user && (
             <Link
-              href={user.role === "admin" ? "/admin" : "/dashboard"}
+              href={
+                user.role === "admin"
+                  ? "/admin"
+                  : user.role === "partner"
+                    ? "/partner"
+                    : "/dashboard"
+              }
               className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                pathname.startsWith("/dashboard") || pathname.startsWith("/admin")
+                pathname.startsWith("/dashboard") ||
+                pathname.startsWith("/admin") ||
+                pathname.startsWith("/partner")
                   ? "bg-pink-50 text-[#FF4D8D]"
                   : "text-[#4A3B4D] hover:text-[#FF4D8D] hover:bg-pink-50/50"
               }`}
@@ -87,7 +95,11 @@ export function Navbar() {
                 ? lang === "bn"
                   ? "অ্যাডমিন প্যানেল"
                   : "Admin Panel"
-                : t.nav.dashboard}
+                : user.role === "partner"
+                  ? lang === "bn"
+                    ? "পার্টনার প্যানেল"
+                    : "Partner Panel"
+                  : t.nav.dashboard}
             </Link>
           )}
         </nav>
@@ -126,25 +138,35 @@ export function Navbar() {
 
           {user ? (
             <div className="hidden lg:flex items-center gap-2">
+              {user.role === "user" && (
+                <Link
+                  href="/packages"
+                  title="Credits Remaining"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition-colors"
+                >
+                  <Coins className="w-3.5 h-3.5 text-amber-600" />
+                  <span>
+                    {user.interests_remaining}I · {user.contacts_remaining}C
+                  </span>
+                </Link>
+              )}
               <Link
-                href="/packages"
-                title="Credits Remaining"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition-colors"
-              >
-                <Coins className="w-3.5 h-3.5 text-amber-600" />
-                <span>
-                  {user.interests_remaining}I · {user.contacts_remaining}C
-                </span>
-              </Link>
-              <Link
-                href={user.role === "admin" ? "/admin" : "/dashboard"}
+                href={
+                  user.role === "admin"
+                    ? "/admin"
+                    : user.role === "partner"
+                      ? "/partner"
+                      : "/dashboard"
+                }
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1F1622] text-white text-xs font-semibold hover:bg-[#352639] transition-colors"
               >
                 <User className="w-3.5 h-3.5 text-[#FF4D8D]" />
                 <span className="max-w-[120px] truncate">
                   {user.role === "admin"
                     ? "Admin"
-                    : myProfile?.full_name.split(" ")[0] || t.nav.dashboard}
+                    : user.role === "partner"
+                      ? "Partner"
+                      : myProfile?.full_name.split(" ")[0] || t.nav.dashboard}
                 </span>
               </Link>
               <button
@@ -206,13 +228,21 @@ export function Navbar() {
           {user ? (
             <>
               <Link
-                href={user.role === "admin" ? "/admin" : "/dashboard"}
+                href={
+                  user.role === "admin"
+                    ? "/admin"
+                    : user.role === "partner"
+                      ? "/partner"
+                      : "/dashboard"
+                }
                 onClick={() => setMobileOpen(false)}
                 className="block px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-pink-50 text-[#FF4D8D]"
               >
                 {user.role === "admin"
                   ? "Admin Panel"
-                  : `${t.nav.dashboard} (${user.interests_remaining}I · ${user.contacts_remaining}C)`}
+                  : user.role === "partner"
+                    ? "Partner Panel"
+                    : `${t.nav.dashboard} (${user.interests_remaining}I · ${user.contacts_remaining}C)`}
               </Link>
               <button
                 type="button"

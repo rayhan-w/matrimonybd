@@ -169,6 +169,7 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       phone TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'user',
+      partner_id INTEGER,
       active_package_id INTEGER REFERENCES packages(id),
       package_expires_at TEXT,
       interests_remaining INTEGER NOT NULL DEFAULT 0,
@@ -273,8 +274,13 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       nid_number TEXT,
+      nid_image_url TEXT,
+      nid_status TEXT NOT NULL DEFAULT 'none',
       selfie_submitted INTEGER NOT NULL DEFAULT 0,
-      phone_otp_verified INTEGER NOT NULL DEFAULT 1,
+      phone_otp_verified INTEGER NOT NULL DEFAULT 0,
+      phone_verify_requested INTEGER NOT NULL DEFAULT 0,
+      phone_to_verify TEXT,
+      review_note TEXT,
       submitted_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -329,6 +335,36 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
 
 function ensureAdminAndMigrations(db: DatabaseSync): boolean {
   let changed = false;
+
+  const uCols = db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
+  if (!uCols.some((c) => c.name === "partner_id")) {
+    db.exec("ALTER TABLE users ADD COLUMN partner_id INTEGER;");
+    changed = true;
+  }
+
+  const vCols = db.prepare("PRAGMA table_info(verifications)").all() as Array<{ name: string }>;
+  if (!vCols.some((c) => c.name === "nid_image_url")) {
+    db.exec("ALTER TABLE verifications ADD COLUMN nid_image_url TEXT;");
+    changed = true;
+  }
+  if (!vCols.some((c) => c.name === "nid_status")) {
+    db.exec("ALTER TABLE verifications ADD COLUMN nid_status TEXT NOT NULL DEFAULT 'none';");
+    changed = true;
+  }
+  if (!vCols.some((c) => c.name === "phone_verify_requested")) {
+    db.exec(
+      "ALTER TABLE verifications ADD COLUMN phone_verify_requested INTEGER NOT NULL DEFAULT 0;"
+    );
+    changed = true;
+  }
+  if (!vCols.some((c) => c.name === "phone_to_verify")) {
+    db.exec("ALTER TABLE verifications ADD COLUMN phone_to_verify TEXT;");
+    changed = true;
+  }
+  if (!vCols.some((c) => c.name === "review_note")) {
+    db.exec("ALTER TABLE verifications ADD COLUMN review_note TEXT;");
+    changed = true;
+  }
 
   const cols = db.prepare("PRAGMA table_info(profiles)").all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === "is_suspended")) {
@@ -497,6 +533,26 @@ function ensureAdminAndMigrations(db: DatabaseSync): boolean {
       );
       if (Number(r.changes) > 0) changed = true;
     }
+    // Ensure Bangladesh always has all 8 divisions & 64 districts
+    const bdRow = db
+      .prepare("SELECT districts_json FROM countries WHERE name_en = 'Bangladesh'")
+      .get() as { districts_json: string } | undefined;
+    if (bdRow) {
+      try {
+        const parsed = JSON.parse(bdRow.districts_json) as unknown[];
+        if (!Array.isArray(parsed) || parsed.length < BD_DISTRICTS.length) {
+          db.prepare(
+            "UPDATE countries SET divisions_json = ?, districts_json = ? WHERE name_en = 'Bangladesh'"
+          ).run(JSON.stringify(BD_DIVISIONS), JSON.stringify(BD_DISTRICTS));
+          changed = true;
+        }
+      } catch {
+        db.prepare(
+          "UPDATE countries SET divisions_json = ?, districts_json = ? WHERE name_en = 'Bangladesh'"
+        ).run(JSON.stringify(BD_DIVISIONS), JSON.stringify(BD_DISTRICTS));
+        changed = true;
+      }
+    }
   }
 
   const partnerCountRow = db
@@ -557,6 +613,63 @@ function ensureAdminAndMigrations(db: DatabaseSync): boolean {
       insertPartner.run(...p);
     }
     changed = true;
+  }
+
+  // Ensure every Bangladesh Division has at least one active Divisional Partner for auto-assignment
+  const divisionPartnerDefaults: Array<[string, string, string, string, string]> = [
+    ["DP-DHK-01", "Dhaka Divisional Partner Desk", "+8801711220011", "dhaka-div@matrimonybd.example", "Dhaka"],
+    ["DP-CTG-01", "Chattogram Divisional Partner Desk", "+8801811220012", "ctg-div@matrimonybd.example", "Chattogram"],
+    ["DP-SYL-01", "Sylhet Divisional Partner Desk", "+8801711220013", "sylhet-div@matrimonybd.example", "Sylhet"],
+    ["DP-RAJ-01", "Rajshahi Divisional Partner Desk", "+8801711220014", "rajshahi-div@matrimonybd.example", "Rajshahi"],
+    ["DP-KHL-01", "Khulna Divisional Partner Desk", "+8801711220015", "khulna-div@matrimonybd.example", "Khulna"],
+    ["DP-BAR-01", "Barishal Divisional Partner Desk", "+8801711220016", "barishal-div@matrimonybd.example", "Barishal"],
+    ["DP-RNG-01", "Rangpur Divisional Partner Desk", "+8801711220017", "rangpur-div@matrimonybd.example", "Rangpur"],
+    ["DP-MYM-01", "Mymensingh Divisional Partner Desk", "+8801711220018", "mymensingh-div@matrimonybd.example", "Mymensingh"],
+  ];
+
+  for (const [code, name, phone, email, div] of divisionPartnerDefaults) {
+    const existsDiv = db
+      .prepare(
+        "SELECT id FROM partners WHERE LOWER(country) = 'bangladesh' AND LOWER(division) = LOWER(?) AND (district = '' OR district IS NULL)"
+      )
+      .get(div);
+    if (!existsDiv) {
+      const codeClash = db
+        .prepare("SELECT id FROM partners WHERE partner_code = ?")
+        .get(code);
+      const safeCode = codeClash ? `${code}-AUTO` : code;
+      db.prepare(
+        `INSERT INTO partners (partner_code, name, partner_type, phone, email, country, division, district, thana, is_active)
+         VALUES (?, ?, 'Divisional Partner', ?, ?, 'Bangladesh', ?, '', '', 1)`
+      ).run(safeCode, name, phone, email, div);
+      changed = true;
+    }
+  }
+
+  // Ensure every partner with an email has a partner login user account (default demo password: partner1234)
+  const partnerRowsAll = db
+    .prepare("SELECT id, email, phone FROM partners WHERE email != ''")
+    .all() as Array<{ id: number; email: string; phone: string }>;
+  for (const pt of partnerRowsAll) {
+    const cleanEmail = pt.email.trim().toLowerCase();
+    if (!cleanEmail) continue;
+    const existingLogin = db
+      .prepare("SELECT id, partner_id, role FROM users WHERE LOWER(email) = ? OR partner_id = ?")
+      .get(cleanEmail, pt.id) as { id: number; partner_id: number | null; role: string } | undefined;
+    if (!existingLogin) {
+      const phoneTaken = db
+        .prepare("SELECT id FROM users WHERE phone = ?")
+        .get(pt.phone);
+      const partnerPhone = phoneTaken ? `${pt.phone}-${pt.id}` : pt.phone;
+      db.prepare(
+        `INSERT INTO users (email, phone, password_hash, role, partner_id, interests_remaining, contacts_remaining)
+         VALUES (?, ?, ?, 'partner', ?, 0, 0)`
+      ).run(cleanEmail, partnerPhone, hashPassword("partner1234"), pt.id);
+      changed = true;
+    } else if (existingLogin.role === "partner" && !existingLogin.partner_id) {
+      db.prepare("UPDATE users SET partner_id = ? WHERE id = ?").run(pt.id, existingLogin.id);
+      changed = true;
+    }
   }
 
   // Auto-assign partner to any existing profile without one
@@ -1530,6 +1643,7 @@ export function mapPartnerRow(row: Record<string, unknown>): PartnerRecord {
     thana: String(row.thana ?? ""),
     is_active: Boolean(row.is_active),
     assigned_count: row.assigned_count !== undefined ? Number(row.assigned_count) : undefined,
+    has_login: row.has_login !== undefined ? Boolean(row.has_login) : undefined,
     created_at: String(row.created_at),
   };
 }
@@ -1573,11 +1687,16 @@ export function findMatchingPartner(
 
   // 3. Division / State match (Divisional Partner)
   if (div) {
-    const divMatch = partners.find(
-      (p) =>
-        p.division.trim().toLowerCase() === div &&
-        p.district.trim() === ""
-    );
+    const divMatch =
+      partners.find(
+        (p) => p.division.trim().toLowerCase() === div && p.district.trim() === ""
+      ) ||
+      partners.find(
+        (p) =>
+          p.division.trim().toLowerCase() === div &&
+          p.partner_type === "Divisional Partner"
+      ) ||
+      partners.find((p) => p.division.trim().toLowerCase() === div);
     if (divMatch) return divMatch;
   }
 
@@ -1614,7 +1733,7 @@ export function mapPackageRow(row: Record<string, unknown>): PackageRecord {
 export function getPublicUserById(db: DatabaseSync, userId: number): UserPublic | null {
   const row = db
     .prepare(
-      `SELECT u.id, u.email, u.phone, u.role, u.active_package_id, u.package_expires_at,
+      `SELECT u.id, u.email, u.phone, u.role, u.partner_id, u.active_package_id, u.package_expires_at,
               u.interests_remaining, u.contacts_remaining, u.created_at,
               p.name_en as package_name_en, p.name_bn as package_name_bn
        FROM users u
@@ -1628,6 +1747,7 @@ export function getPublicUserById(db: DatabaseSync, userId: number): UserPublic 
     email: String(row.email),
     phone: String(row.phone),
     role: String(row.role),
+    partner_id: row.partner_id ? Number(row.partner_id) : null,
     active_package_id: row.active_package_id ? Number(row.active_package_id) : null,
     package_name_en: row.package_name_en ? String(row.package_name_en) : null,
     package_name_bn: row.package_name_bn ? String(row.package_name_bn) : null,
@@ -1718,6 +1838,25 @@ export function isAdminUser(db: DatabaseSync, userId: number | null): boolean {
     .prepare("SELECT role FROM users WHERE id = ?")
     .get(userId) as { role: string } | undefined;
   return row?.role === "admin";
+}
+
+export function getPartnerForUserId(
+  db: DatabaseSync,
+  userId: number | null
+): PartnerRecord | null {
+  if (!userId) return null;
+  const uRow = db
+    .prepare("SELECT role, partner_id, email FROM users WHERE id = ?")
+    .get(userId) as { role: string; partner_id: number | null; email: string } | undefined;
+  if (!uRow || uRow.role !== "partner") return null;
+
+  const partnerRow = uRow.partner_id
+    ? db.prepare("SELECT * FROM partners WHERE id = ?").get(uRow.partner_id)
+    : db
+        .prepare("SELECT * FROM partners WHERE LOWER(email) = LOWER(?) LIMIT 1")
+        .get(uRow.email);
+
+  return partnerRow ? mapPartnerRow(partnerRow) : null;
 }
 
 export function getSiteSettings(db: DatabaseSync): SiteSettings {

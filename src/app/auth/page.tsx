@@ -33,7 +33,13 @@ export default function AuthPage() {
         return;
       }
       await refreshSession();
-      router.push(data.user?.role === "admin" ? "/admin" : "/dashboard");
+      router.push(
+        data.user?.role === "admin"
+          ? "/admin"
+          : data.user?.role === "partner"
+            ? "/partner"
+            : "/dashboard"
+      );
     } finally {
       setLoading(false);
     }
@@ -152,6 +158,12 @@ export default function AuthPage() {
             <UserCheck className="w-3.5 h-3.5 text-[#FF4D8D]" />
             {lang === "bn" ? "অ্যাডমিন প্যানেল ডেমো (Admin)" : "Demo Admin Panel (admin@demo.bd)"}
           </button>
+          <Link
+            href="/partner"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold text-indigo-900"
+          >
+            {lang === "bn" ? "পার্টনার প্যানেল লগইন (/partner)" : "Partner Panel Login (/partner)"}
+          </Link>
         </div>
 
         <p className="text-center text-xs text-[#6B5B6E]">

@@ -16,6 +16,8 @@ export async function PATCH(request: Request) {
     nid_verified?: boolean;
     face_verified?: boolean;
     phone_verified?: boolean;
+    nid_status?: "pending" | "approved" | "rejected";
+    review_note?: string;
     is_featured?: boolean;
     is_suspended?: boolean;
     interests_remaining?: number;
@@ -78,6 +80,37 @@ export async function PATCH(request: Request) {
   if (userUpdates.length > 0) {
     userVals.push(target.user_id);
     db.prepare(`UPDATE users SET ${userUpdates.join(", ")} WHERE id = ?`).run(...userVals);
+  }
+
+  if (
+    typeof body.nid_verified === "boolean" ||
+    body.nid_status !== undefined ||
+    body.review_note !== undefined ||
+    typeof body.phone_verified === "boolean"
+  ) {
+    const nextNidStatus =
+      body.nid_status ||
+      (typeof body.nid_verified === "boolean"
+        ? body.nid_verified
+          ? "approved"
+          : "rejected"
+        : null);
+    db.prepare(
+      `INSERT INTO verifications (user_id, nid_status, review_note, phone_otp_verified)
+       VALUES (?, COALESCE(?, 'none'), ?, COALESCE(?, 0))
+       ON CONFLICT(user_id) DO UPDATE SET
+         nid_status = COALESCE(?, nid_status),
+         review_note = COALESCE(?, review_note),
+         phone_otp_verified = COALESCE(?, phone_otp_verified)`
+    ).run(
+      target.user_id,
+      nextNidStatus,
+      body.review_note ?? null,
+      typeof body.phone_verified === "boolean" ? (body.phone_verified ? 1 : 0) : null,
+      nextNidStatus,
+      body.review_note ?? null,
+      typeof body.phone_verified === "boolean" ? (body.phone_verified ? 1 : 0) : null
+    );
   }
 
   await persistDb();

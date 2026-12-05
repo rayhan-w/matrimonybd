@@ -53,6 +53,13 @@ export async function GET() {
       }
     ).cnt
   );
+  const phoneVerifiedCount = Number(
+    (
+      db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE phone_verified = 1").get() as {
+        cnt: number;
+      }
+    ).cnt
+  );
   const featuredCount = Number(
     (
       db.prepare("SELECT COUNT(*) as cnt FROM profiles WHERE is_featured = 1").get() as {
@@ -90,9 +97,10 @@ export async function GET() {
     .prepare(
       `SELECT p.*, u.email, u.phone, u.interests_remaining, u.contacts_remaining,
               u.active_package_id, pkg.name_en as package_name_en,
-              v.nid_number, v.selfie_submitted,
+              v.nid_number, v.nid_image_url, v.nid_status, v.selfie_submitted,
+              v.phone_verify_requested, v.phone_to_verify, v.review_note, v.submitted_at,
               pt.name as assigned_partner_name, pt.partner_type as assigned_partner_type,
-              pt.partner_code as assigned_partner_code
+              pt.partner_code as assigned_partner_code, pt.country as assigned_partner_country
        FROM profiles p
        JOIN users u ON u.id = p.user_id
        LEFT JOIN packages pkg ON pkg.id = u.active_package_id
@@ -110,10 +118,19 @@ export async function GET() {
     contacts_remaining: Number(row.contacts_remaining),
     package_name_en: row.package_name_en ? String(row.package_name_en) : null,
     nid_number: row.nid_number ? String(row.nid_number) : null,
+    nid_image_url: row.nid_image_url ? String(row.nid_image_url) : null,
+    nid_status: row.nid_status ? String(row.nid_status) : "none",
+    phone_verify_requested: Boolean(row.phone_verify_requested),
+    phone_to_verify: row.phone_to_verify ? String(row.phone_to_verify) : null,
+    review_note: row.review_note ? String(row.review_note) : null,
+    submitted_at: row.submitted_at ? String(row.submitted_at) : null,
     selfie_submitted: Boolean(row.selfie_submitted),
     assigned_partner_name: row.assigned_partner_name ? String(row.assigned_partner_name) : null,
     assigned_partner_type: row.assigned_partner_type ? String(row.assigned_partner_type) : null,
     assigned_partner_code: row.assigned_partner_code ? String(row.assigned_partner_code) : null,
+    assigned_partner_country: row.assigned_partner_country
+      ? String(row.assigned_partner_country)
+      : null,
   }));
 
   const packageRows = db
@@ -126,7 +143,8 @@ export async function GET() {
 
   const partnerRows = db
     .prepare(
-      `SELECT pt.*, COUNT(p.id) as assigned_count
+      `SELECT pt.*, COUNT(p.id) as assigned_count,
+              EXISTS(SELECT 1 FROM users u WHERE u.partner_id = pt.id OR (pt.email != '' AND LOWER(u.email) = LOWER(pt.email))) as has_login
        FROM partners pt
        LEFT JOIN profiles p ON p.assigned_partner_id = pt.id
        GROUP BY pt.id
@@ -165,6 +183,7 @@ export async function GET() {
       totalBrides,
       totalGrooms,
       nidVerifiedCount,
+      phoneVerifiedCount,
       faceVerifiedCount,
       featuredCount,
       suspendedCount,

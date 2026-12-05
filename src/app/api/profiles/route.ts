@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { enrichProfileForViewer, ensureDbReady, mapProfileRow, persistDb } from "@/lib/db";
+import {
+  enrichProfileForViewer,
+  ensureDbReady,
+  findMatchingPartner,
+  mapProfileRow,
+  persistDb,
+} from "@/lib/db";
 import type { SQLInputValue } from "node:sqlite";
 
 export async function GET(request: Request) {
@@ -64,7 +70,7 @@ export async function GET(request: Request) {
       params.push(ageMax);
     }
     if (verifiedOnly) {
-      clauses.push("(nid_verified = 1 OR face_verified = 1)");
+      clauses.push("(nid_verified = 1 AND phone_verified = 1)");
     }
     if (nidOnly) {
       clauses.push("nid_verified = 1");
@@ -174,6 +180,22 @@ export async function PATCH(request: Request) {
     }
 
     if (updates.length > 0) {
+      if (
+        body.country !== undefined ||
+        body.division !== undefined ||
+        body.district !== undefined ||
+        body.thana !== undefined
+      ) {
+        const existingRec = existing as Record<string, unknown>;
+        const matchedPartner = findMatchingPartner(db, {
+          country: String(body.country ?? existingRec.country ?? "Bangladesh"),
+          division: String(body.division ?? existingRec.division ?? ""),
+          district: String(body.district ?? existingRec.district ?? ""),
+          thana: String(body.thana ?? existingRec.thana ?? ""),
+        });
+        updates.push("assigned_partner_id = ?");
+        values.push(matchedPartner ? matchedPartner.id : null);
+      }
       updates.push("last_active_at = datetime('now')");
       values.push(userId);
       db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE user_id = ?`).run(
