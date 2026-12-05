@@ -46,8 +46,8 @@ export const translations = {
         "Say goodbye to fake profiles and unorganized biodatas. Every member goes through multi-layer verification.",
       items: [
         {
-          title: "Face & Selfie Verification",
-          desc: "Live selfie verification ensures real people behind every profile.",
+          title: "Profile Photo & Phone Call Check",
+          desc: "Admin and Divisional Partners verify member phone numbers directly via call before approving.",
         },
         {
           title: "NID Identity Check",
@@ -82,7 +82,7 @@ export const translations = {
         },
         {
           title: "Verify Your Identity",
-          desc: "Complete Phone, NID, and Face verification to boost family confidence.",
+          desc: "Complete Phone call and NID card verification to boost family confidence.",
         },
         {
           title: "Filter & Express Interest",
@@ -250,8 +250,8 @@ export const translations = {
         "ভুয়া প্রোফাইল ও অগোছালো বায়োডাটা থেকে মুক্তি। প্রতিটি প্রোফাইল বহুমুখী নিরাপত্তায় যাচাইকৃত।",
       items: [
         {
-          title: "ফেস ও সেলফি ভেরিফিকেশন",
-          desc: "লাইভ সেলফি যাচাইয়ের মাধ্যমে প্রতিটি প্রোফাইলের প্রকৃত পরিচয় নিশ্চিত করা হয়।",
+          title: "প্রোফাইল ছবি ও ফোন কল যাচাই",
+          desc: "অ্যাডমিন ও ডিভিশনাল পার্টনার সরাসরি কল করে মেম্বারের মোবাইল নম্বর যাচাই করেন।",
         },
         {
           title: "জাতীয় পরিচয়পত্র (NID) যাচাই",
@@ -286,7 +286,7 @@ export const translations = {
         },
         {
           title: "পরিচয় ভেরিফাই করুন",
-          desc: "ফোন, এনআইডি এবং ফেস ভেরিফিকেশন সম্পন্ন করে পরিবারের আস্থা বাড়ান।",
+          desc: "ফোন কল এবং এনআইডি কার্ড ভেরিফিকেশন সম্পন্ন করে পরিবারের আস্থা বাড়ান।",
         },
         {
           title: "ফিল্টার করে ইন্টারেস্ট পাঠান",

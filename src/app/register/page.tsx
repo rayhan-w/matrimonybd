@@ -35,6 +35,7 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [countries, setCountries] = useState<CountryRecord[]>([]);
   const [matchedPartner, setMatchedPartner] = useState<PartnerRecord | null>(null);
+  const [matchingPartner, setMatchingPartner] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -126,6 +127,8 @@ export default function RegisterPage() {
         ? getThanasForDistrict(nextDist)[0] || ""
         : "";
 
+    setMatchingPartner(true);
+    setMatchedPartner(null);
     setForm((prev) => ({
       ...prev,
       division: nextDiv,
@@ -160,6 +163,8 @@ export default function RegisterPage() {
         ? getThanasForDistrict(nextDist)[0] || ""
         : "";
 
+    setMatchingPartner(true);
+    setMatchedPartner(null);
     setForm((prev) => ({
       ...prev,
       country: nextCountryName,
@@ -173,21 +178,29 @@ export default function RegisterPage() {
   };
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const params = new URLSearchParams({
       country: form.country,
       division: form.division,
       district: form.district,
       thana: form.thana,
     });
-    fetch(`/api/partners/match?${params.toString()}`)
+    fetch(`/api/partners/match?${params.toString()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { partner: PartnerRecord | null } | null) => {
-        if (active && data) setMatchedPartner(data.partner);
+        if (!controller.signal.aborted && data) {
+          setMatchedPartner(data.partner);
+          setMatchingPartner(false);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setMatchingPartner(false);
+      });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [form.country, form.division, form.district, form.thana]);
 
@@ -592,6 +605,8 @@ export default function RegisterPage() {
                         form.country === "Bangladesh" && BD_THANAS[nextDist]?.[0]
                           ? BD_THANAS[nextDist][0]
                           : "";
+                      setMatchingPartner(true);
+                      setMatchedPartner(null);
                       setForm((prev) => ({
                         ...prev,
                         district: nextDist,
@@ -666,19 +681,29 @@ export default function RegisterPage() {
                 />
               </div>
 
-              {matchedPartner && (
+              {(matchedPartner || matchingPartner) && (
                 <div className="sm:col-span-2 rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 flex items-start gap-3">
                   <Building2 className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
                   <div className="text-xs">
-                    <p className="font-bold text-indigo-950">
-                      {lang === "bn"
-                        ? `অটো ক্যাপশন (${form.division || form.country}): ${matchedPartner.name}`
-                        : `Auto-Assigned (${form.division || form.country}): ${matchedPartner.name}`}
-                    </p>
-                    <p className="text-indigo-700 mt-0.5">
-                      {matchedPartner.partner_type} ({matchedPartner.partner_code}) ·{" "}
-                      {matchedPartner.country} · {matchedPartner.phone}
-                    </p>
+                    {matchingPartner || !matchedPartner ? (
+                      <p className="font-semibold text-indigo-800">
+                        {lang === "bn"
+                          ? `${form.division || form.country} এর পার্টনার খোঁজা হচ্ছে...`
+                          : `Assigning partner for ${form.division || form.country}...`}
+                      </p>
+                    ) : (
+                      <>
+                        <p className="font-bold text-indigo-950">
+                          {lang === "bn"
+                            ? `অটো ক্যাপশন (${form.division || form.country}): ${matchedPartner.name}`
+                            : `Auto-Assigned (${form.division || form.country}): ${matchedPartner.name}`}
+                        </p>
+                        <p className="text-indigo-700 mt-0.5">
+                          {matchedPartner.partner_type} ({matchedPartner.partner_code}) ·{" "}
+                          {matchedPartner.country} · {matchedPartner.phone}
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
               )}
