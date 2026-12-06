@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "cpanel:build": "NODE_OPTIONS=--max-old-space-size=768 next build",
     "start": "next start",
     "lint": "eslint"
   },
