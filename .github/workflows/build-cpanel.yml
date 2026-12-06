@@ -1,0 +1,83 @@
+name: Build Prebuilt Next.js for cPanel
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-cpanel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production .next bundle
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+      - name: Strip build cache & package next-build.zip
+        run: |
+          rm -rf .next/cache
+          rm -rf /tmp/prebuilt-next /tmp/next-build.zip
+          cp -r .next /tmp/prebuilt-next
+          python3 -c '
+          import os, zipfile
+          with zipfile.ZipFile("/tmp/next-build.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+              for root, dirs, files in os.walk(".next"):
+                  for f in files:
+                      full = os.path.join(root, f)
+                      zf.write(full, full)
+          '
+
+      - name: Upload next-build.zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build-cpanel
+          path: /tmp/next-build.zip
+          retention-days: 30
+
+      - name: Publish linear prebuilt branch (cpanel-prod)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          SOURCE_SHA="${{ github.sha }}"
+          git fetch origin main
+
+          if git ls-remote --exit-code --heads origin cpanel-prod >/dev/null 2>&1; then
+            git fetch origin cpanel-prod
+            git checkout -B cpanel-prod origin/cpanel-prod
+            git rm -rf . >/dev/null 2>&1 || true
+          else
+            git checkout -b cpanel-prod
+          fi
+
+          git checkout "${SOURCE_SHA}" -- .
+          rm -rf .next
+          cp -r /tmp/prebuilt-next .next
+          git add -A
+          git add -f .next
+
+          if git diff --cached --quiet; then
+            echo "No changes to publish on cpanel-prod."
+          else
+            git commit -m "Prebuilt cPanel release (${SOURCE_SHA::7})"
+            git push origin cpanel-prod
+          fi

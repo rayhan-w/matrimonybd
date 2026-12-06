@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - /bin/mkdir -p /home/maritalb/matrimonybd/tmp
+    - /bin/touch /home/maritalb/matrimonybd/tmp/restart.txt
