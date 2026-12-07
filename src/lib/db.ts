@@ -38,11 +38,11 @@ function getDbFilePath(): string {
 
 function openSqliteFile(dbPath: string): DatabaseSync {
   const db = new DatabaseSync(dbPath);
-  if (process.env.VERCEL) {
-    db.exec("PRAGMA journal_mode = DELETE;");
-  } else {
-    db.exec("PRAGMA journal_mode = WAL;");
-  }
+  // Use DELETE journal + FULL sync so every write is flushed directly to matrimony.db
+  // even if a shared cPanel/LiteSpeed worker is recycled between requests.
+  db.exec("PRAGMA busy_timeout = 5000;");
+  db.exec("PRAGMA journal_mode = DELETE;");
+  db.exec("PRAGMA synchronous = FULL;");
   db.exec("PRAGMA foreign_keys = ON;");
   return db;
 }
@@ -63,11 +63,18 @@ export function getDb(): DatabaseSync {
 }
 
 export async function persistDb(): Promise<void> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN || !globalForDb.__matrimonyDb) {
+  if (!globalForDb.__matrimonyDb) {
     return;
   }
   try {
     globalForDb.__matrimonyDb.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+  } catch {
+    // ignore if already in DELETE journal mode
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return;
+  }
+  try {
     const buf = readFileSync(getDbFilePath());
     const uploaded = await put(BLOB_DB_PATHNAME, buf, {
       access: "private",
