@@ -2196,11 +2196,11 @@ function SiteSettingsEditor({
   const handleLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 500 * 1024) {
+    if (file.size > 1_500_000) {
       onError(
         lang === "bn"
-          ? "লোগো ফাইলটি ৫০০ KB এর কম হতে হবে।"
-          : "Logo image must be under 500 KB (or paste an image URL)."
+          ? "লোগো ফাইলটি ১.৫ MB এর কম হতে হবে।"
+          : "Logo image must be under 1.5 MB (or paste an image URL)."
       );
       return;
     }
@@ -2399,7 +2399,7 @@ function SiteSettingsEditor({
                 type="text"
                 value={form.logo_url}
                 onChange={(e) => updateField("logo_url", e.target.value)}
-                placeholder="https://... or upload image (<500KB)"
+                placeholder="https://... or /logo.jpg or upload image (<1.5MB)"
                 className={inputCls}
               />
             </div>

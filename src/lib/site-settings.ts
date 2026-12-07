@@ -66,7 +66,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   brand_name_bn: "ম্যাট্রিমনি বিডি",
   brand_tagline_en: "Verified Matchmaking BD",
   brand_tagline_bn: "ম্যাট্রিমনি.কম.বিডি অনুপ্রাণিত",
-  logo_url: "",
+  logo_url: "/logo.jpg",
   primary_color: "#FF4D8D",
   primary_dark_color: "#E63977",
 

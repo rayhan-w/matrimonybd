@@ -59,7 +59,7 @@ export function Navbar() {
             <img
               src={settings.logo_url}
               alt={brandName}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-contain bg-white border border-pink-100 p-0.5 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-white border border-pink-100 p-0.5 shrink-0"
             />
           ) : (
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl brand-gradient flex items-center justify-center text-white shadow-md shadow-pink-500/20 group-hover:scale-105 transition-transform shrink-0">
