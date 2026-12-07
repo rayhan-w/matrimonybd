@@ -62,10 +62,10 @@ export interface SiteSettings {
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  brand_name_en: "MatrimonyBD",
-  brand_name_bn: "ম্যাট্রিমনি বিডি",
+  brand_name_en: "Marital Bond",
+  brand_name_bn: "ম্যারিটাল বন্ড",
   brand_tagline_en: "Verified Matchmaking BD",
-  brand_tagline_bn: "ম্যাট্রিমনি.কম.বিডি অনুপ্রাণিত",
+  brand_tagline_bn: "বিশ্বস্ত ম্যাচমেকিং প্ল্যাটফর্ম",
   logo_url: "/logo.jpg",
   primary_color: "#FF4D8D",
   primary_dark_color: "#E63977",
@@ -98,9 +98,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   stat_3_sub_bn: "১০০% নম্বর প্রাইভেসি",
 
   footer_about_en:
-    "MatrimonyBD is a verification-first Bangladeshi matchmaking platform connecting families safely and respectfully.",
+    "Marital Bond is a verification-first Bangladeshi matchmaking platform connecting families safely and respectfully.",
   footer_about_bn:
-    "ম্যাট্রিমনি বিডি একটি নিরাপদ ও ভেরিফায়েড বাংলাদেশি ম্যাট্রিমনি প্ল্যাটফর্ম, যা পরিবারগুলোকে সম্মানের সাথে যুক্ত করে।",
+    "ম্যারিটাল বন্ড একটি নিরাপদ ও ভেরিফায়েড বাংলাদেশি ম্যাট্রিমনি প্ল্যাটফর্ম, যা পরিবারগুলোকে সম্মানের সাথে যুক্ত করে।",
   office_address_en: "Bhimbazar, Gazipur Sadar, Gazipur",
   office_address_bn: "ভীমবাজার, গাজীপুর সদর, গাজীপুর",
   helpline: "01711704004",
@@ -110,11 +110,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   youtube_url: "",
   instagram_url: "",
 
-  seo_title: "MatrimonyBD — পাত্র/পাত্রীর সাথে সরাসরি যোগাযোগের বিশ্বস্ত মাধ্যম",
+  seo_title: "Marital Bond — পাত্র/পাত্রীর সাথে সরাসরি যোগাযোগের বিশ্বস্ত মাধ্যম",
   seo_description:
     "Bangladesh's trusted verification-first matrimonial & matchmaking platform with NID & phone call verification, protected photos, and transparent packages.",
   seo_keywords:
-    "MatrimonyBD, Bangladesh matrimony, verified biodata, Muslim matrimony Bangladesh, Hindu matrimony Bangladesh, bride groom BD",
+    "Marital Bond, maritalbond, Bangladesh matrimony, verified biodata, Muslim matrimony Bangladesh, Hindu matrimony Bangladesh, bride groom BD",
   seo_og_image: "",
   seo_canonical_url: "https://matrimonybd.vercel.app",
   seo_google_verification: "",

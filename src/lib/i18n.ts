@@ -2,7 +2,7 @@ import type { Language } from "./types";
 
 export const translations = {
   en: {
-    brandName: "MatrimonyBD",
+    brandName: "Marital Bond",
     brandTagline: "Direct & Verified Bangladeshi Matchmaking",
     nav: {
       home: "Home",
@@ -73,7 +73,7 @@ export const translations = {
       protectedPhoto: "Protected Photo",
     },
     howItWorks: {
-      title: "How MatrimonyBD Works",
+      title: "How Marital Bond Works",
       subtitle: "From creating a respectful biodata to direct family communication in 4 simple steps.",
       steps: [
         {
@@ -171,7 +171,7 @@ export const translations = {
     },
     footer: {
       about:
-        "MatrimonyBD is a verification-first Bangladeshi matchmaking platform connecting families safely and respectfully.",
+        "Marital Bond is a verification-first Bangladeshi matchmaking platform connecting families safely and respectfully.",
       officeTitle: "Office & Support",
       officeAddress: "Bhimbazar, Gazipur Sadar, Gazipur",
       helpline: "Helpline: 01711704004",
@@ -206,7 +206,7 @@ export const translations = {
     },
   },
   bn: {
-    brandName: "ম্যাট্রিমনি বিডি",
+    brandName: "ম্যারিটাল বন্ড",
     brandTagline: "পাত্র/পাত্রীর সাথে সরাসরি যোগাযোগের বিশ্বস্ত মাধ্যম",
     nav: {
       home: "হোম",
@@ -277,7 +277,7 @@ export const translations = {
       protectedPhoto: "সুরক্ষিত ছবি",
     },
     howItWorks: {
-      title: "যেভাবে ম্যাট্রিমনি বিডি কাজ করে",
+      title: "যেভাবে ম্যারিটাল বন্ড কাজ করে",
       subtitle: "বায়োডাটা তৈরি থেকে পারিবারিক সরাসরি যোগাযোগ — মাত্র ৪টি সহজ ধাপে।",
       steps: [
         {
@@ -375,7 +375,7 @@ export const translations = {
     },
     footer: {
       about:
-        "ম্যাট্রিমনি বিডি একটি নিরাপদ ও ভেরিফায়েড বাংলাদেশি ম্যাট্রিমনি প্ল্যাটফর্ম, যা পরিবারগুলোকে সম্মানের সাথে যুক্ত করে।",
+        "ম্যারিটাল বন্ড একটি নিরাপদ ও ভেরিফায়েড বাংলাদেশি ম্যাট্রিমনি প্ল্যাটফর্ম, যা পরিবারগুলোকে সম্মানের সাথে যুক্ত করে।",
       officeTitle: "অফিস ও যোগাযোগ",
       officeAddress: "ভীমবাজার, গাজীপুর সদর, গাজীপুর",
       helpline: "হেল্পলাইন: 01711704004",

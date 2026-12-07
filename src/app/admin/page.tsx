@@ -641,7 +641,7 @@ export default function AdminPage() {
             ADMIN PANEL
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F1622]">
-            {lang === "bn" ? "ম্যাট্রিমনি বিডি অ্যাডমিন কন্ট্রোল" : "MatrimonyBD Admin Dashboard"}
+            {lang === "bn" ? "ম্যারিটাল বন্ড অ্যাডমিন কন্ট্রোল" : "Marital Bond Admin Dashboard"}
           </h1>
         </div>
 
@@ -3032,7 +3032,7 @@ function SeoSettingsEditor({
           {seoCanonical || "https://matrimonybd.vercel.app"}
         </p>
         <h3 className="text-lg font-semibold text-blue-700 leading-snug">
-          {seoTitle || "MatrimonyBD — Verified Matchmaking"}
+          {seoTitle || "Marital Bond — Verified Matchmaking"}
         </h3>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
           {seoDesc || "Verified Bangladeshi matrimonial platform."}

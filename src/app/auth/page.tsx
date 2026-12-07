@@ -167,7 +167,7 @@ export default function AuthPage() {
         </div>
 
         <p className="text-center text-xs text-[#6B5B6E]">
-          {lang === "bn" ? "নতুন ব্যবহারকারী?" : "New to MatrimonyBD?"}{" "}
+          {lang === "bn" ? "নতুন ব্যবহারকারী?" : "New to Marital Bond?"}{" "}
           <Link href="/register" className="font-bold text-[#FF4D8D] hover:underline">
             {lang === "bn" ? "ফ্রি বায়োডাটা তৈরি করুন" : "Create Free Biodata"}
           </Link>
