@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId, hashPassword } from "@/lib/auth";
-import { ensureDbReady, isAdminUser, mapPartnerRow, persistDb } from "@/lib/db";
+import {
+  ensureDbReady,
+  isAdminUser,
+  mapPartnerRow,
+  persistDb,
+  syncAllProfilePartnerAssignments,
+} from "@/lib/db";
 import type { PartnerType } from "@/lib/types";
 
 const VALID_TYPES: PartnerType[] = [
@@ -108,6 +114,7 @@ export async function POST(request: Request) {
     }
   }
 
+  syncAllProfilePartnerAssignments(db);
   await persistDb();
   const created = db
     .prepare(
@@ -196,6 +203,7 @@ export async function PATCH(request: Request) {
     }
   }
 
+  syncAllProfilePartnerAssignments(db);
   await persistDb();
   return NextResponse.json({ ok: true });
 }
@@ -216,6 +224,7 @@ export async function DELETE(request: Request) {
   db.prepare("UPDATE profiles SET assigned_partner_id = NULL WHERE assigned_partner_id = ?").run(id);
   db.prepare("DELETE FROM users WHERE role = 'partner' AND partner_id = ?").run(id);
   db.prepare("DELETE FROM partners WHERE id = ?").run(id);
+  syncAllProfilePartnerAssignments(db);
   await persistDb();
   return NextResponse.json({ ok: true });
 }

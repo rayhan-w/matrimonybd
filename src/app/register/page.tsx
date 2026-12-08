@@ -257,7 +257,7 @@ export default function RegisterPage() {
         return;
       }
       await refreshSession();
-      router.push("/dashboard");
+      router.push("/dashboard?welcome=1");
     } finally {
       setSubmitting(false);
     }

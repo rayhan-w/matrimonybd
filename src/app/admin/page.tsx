@@ -861,16 +861,23 @@ export default function AdminPage() {
                             void updateProfileFlag(
                               p.id,
                               { phone_verified: !p.phone_verified },
-                              `Updated Phone call verification for ${p.full_name}`
+                              `${p.phone_verified ? "Unverified" : "Verified"} Phone for ${p.full_name}`
                             )
                           }
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                          title={lang === "bn" ? "ফোন নম্বর ভেরিফাই/আনভেরিফাই করুন" : "Click to verify/revoke Phone"}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
                             p.phone_verified
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-50 text-amber-700"
+                              ? "bg-emerald-100 border-emerald-300 text-emerald-800"
+                              : "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
                           }`}
                         >
-                          Phone {p.phone_verified ? "✓" : "○"}
+                          {p.phone_verified
+                            ? lang === "bn"
+                              ? "ফোন ✓"
+                              : "Phone ✓"
+                            : lang === "bn"
+                              ? "ফোন ভেরিফাই"
+                              : "Verify Phone"}
                         </button>
                         <button
                           type="button"
@@ -882,16 +889,21 @@ export default function AdminPage() {
                                 nid_verified: !p.nid_verified,
                                 nid_status: !p.nid_verified ? "approved" : "rejected",
                               },
-                              `Updated NID badge for ${p.full_name}`
+                              `${!p.nid_verified ? "Verified" : "Unverified"} NID for ${p.full_name}`
                             )
                           }
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                          title={lang === "bn" ? "NID ভেরিফাই/আনভেরিফাই করুন" : "Click to verify/revoke NID"}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
                             p.nid_verified
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-slate-100 text-slate-600"
+                              ? "bg-emerald-100 border-emerald-300 text-emerald-800"
+                              : "bg-pink-50 border-pink-200 text-[#FF4D8D] hover:bg-pink-100"
                           }`}
                         >
-                          NID {p.nid_verified ? "✓" : "○"}
+                          {p.nid_verified
+                            ? "NID ✓"
+                            : lang === "bn"
+                              ? "NID ভেরিফাই"
+                              : "Verify NID"}
                         </button>
                       </div>
                     </td>
@@ -974,14 +986,37 @@ export default function AdminPage() {
       {/* TAB 2: VERIFICATION QUEUE (Phone Call + NID Card Photo) */}
       {tab === "verifications" && (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-pink-50/70 border border-pink-100 px-4 py-3 text-xs text-[#5C4B5E]">
-            {lang === "bn"
-              ? "কোনো OTP ছাড়াই ইউজারের ফোন নম্বরে সরাসরি কল করে যাচাই করুন এবং আপলোড করা NID কার্ডের ছবি দেখে Approve করুন।"
-              : "No OTP used: Call the member's phone number directly to verify, and inspect uploaded NID card pictures before approving."}
+          <div className="rounded-2xl bg-pink-50/70 border border-pink-100 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5C4B5E]">
+            <span>
+              {lang === "bn"
+                ? "এখান থেকে সরাসরি ইউজারের ফোন নম্বর (কল করে) এবং NID কার্ড যাচাই করে ভেরিফাই/অ্যাপ্রুভ করুন।"
+                : "Verify user Phone numbers (via direct call) and NID card submissions directly from Admin Panel."}
+            </span>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-[#6B5B6E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={lang === "bn" ? "নাম, ফোন বা কোড খুঁজুন..." : "Search name, phone, code..."}
+                className="w-full rounded-xl border border-pink-200 bg-white pl-8 pr-3 py-1.5 text-xs"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {profiles.map((p) => {
+            {profiles
+              .filter((p) => {
+                const q = search.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  p.full_name.toLowerCase().includes(q) ||
+                  p.biodata_code.toLowerCase().includes(q) ||
+                  p.phone.toLowerCase().includes(q) ||
+                  (p.nid_number || "").toLowerCase().includes(q)
+                );
+              })
+              .map((p) => {
               const targetPhone = p.phone_to_verify || p.phone;
               return (
                 <div key={p.id} className="card-elevated rounded-2xl p-5 space-y-3">

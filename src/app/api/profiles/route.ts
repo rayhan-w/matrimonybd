@@ -135,10 +135,12 @@ export async function PATCH(request: Request) {
     const allowedFields = [
       "full_name",
       "managed_by",
+      "date_of_birth",
       "marital_status",
       "height",
       "religion",
       "sect_caste",
+      "mother_tongue",
       "country",
       "division",
       "district",
@@ -179,6 +181,20 @@ export async function PATCH(request: Request) {
       }
     }
 
+    if (typeof body.date_of_birth === "string" && body.date_of_birth.trim()) {
+      const birth = new Date(body.date_of_birth.trim());
+      if (!Number.isNaN(birth.getTime())) {
+        const now = new Date();
+        let age = now.getFullYear() - birth.getFullYear();
+        const m = now.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
+          age--;
+        }
+        updates.push("age = ?");
+        values.push(Math.max(18, Math.min(75, age)));
+      }
+    }
+
     if (updates.length > 0) {
       if (
         body.country !== undefined ||
@@ -206,7 +222,7 @@ export async function PATCH(request: Request) {
 
     const updated = db.prepare("SELECT * FROM profiles WHERE user_id = ?").get(userId);
     return NextResponse.json({
-      profile: updated ? mapProfileRow(updated) : null,
+      profile: updated ? enrichProfileForViewer(db, mapProfileRow(updated), userId) : null,
     });
   } catch (err) {
     console.error("Profiles PATCH error:", err);

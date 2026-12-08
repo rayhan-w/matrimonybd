@@ -263,6 +263,8 @@ function initSchemaAndSeed(db: DatabaseSync): boolean {
       sender_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       receiver_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       body TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      read_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -388,6 +390,16 @@ function ensureAdminAndMigrations(db: DatabaseSync): boolean {
   }
   if (!cols.some((c) => c.name === "assigned_partner_id")) {
     db.exec("ALTER TABLE profiles ADD COLUMN assigned_partner_id INTEGER;");
+    changed = true;
+  }
+
+  const mCols = db.prepare("PRAGMA table_info(messages)").all() as Array<{ name: string }>;
+  if (!mCols.some((c) => c.name === "is_read")) {
+    db.exec("ALTER TABLE messages ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0;");
+    changed = true;
+  }
+  if (!mCols.some((c) => c.name === "read_at")) {
+    db.exec("ALTER TABLE messages ADD COLUMN read_at TEXT;");
     changed = true;
   }
 
@@ -1660,7 +1672,9 @@ export function findMatchingPartner(
   loc: { country: string; division?: string; district?: string; thana?: string }
 ): PartnerRecord | null {
   const rows = db
-    .prepare("SELECT * FROM partners WHERE is_active = 1 AND LOWER(country) = LOWER(?)")
+    .prepare(
+      "SELECT * FROM partners WHERE is_active = 1 AND (LOWER(TRIM(country)) = LOWER(TRIM(?)) OR TRIM(country) = '')"
+    )
     .all(loc.country || "Bangladesh");
 
   const partners = rows.map(mapPartnerRow);
@@ -1717,6 +1731,38 @@ export function findMatchingPartner(
     ) || partners.find((p) => p.partner_type === "Channel Partner");
 
   return channelMatch || partners[0];
+}
+
+export function syncAllProfilePartnerAssignments(db: DatabaseSync): number {
+  const rows = db
+    .prepare("SELECT id, country, division, district, thana, assigned_partner_id FROM profiles")
+    .all() as Array<{
+    id: number;
+    country: string;
+    division: string;
+    district: string;
+    thana: string;
+    assigned_partner_id: number | null;
+  }>;
+
+  const updateStmt = db.prepare("UPDATE profiles SET assigned_partner_id = ? WHERE id = ?");
+  let updated = 0;
+
+  for (const row of rows) {
+    const matched = findMatchingPartner(db, {
+      country: row.country || "Bangladesh",
+      division: row.division || "",
+      district: row.district || "",
+      thana: row.thana || "",
+    });
+    const nextId = matched ? matched.id : null;
+    if (nextId !== (row.assigned_partner_id ?? null)) {
+      updateStmt.run(nextId, row.id);
+      updated++;
+    }
+  }
+
+  return updated;
 }
 
 export function mapPackageRow(row: Record<string, unknown>): PackageRecord {

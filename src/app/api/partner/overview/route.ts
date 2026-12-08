@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
-import { ensureDbReady, getPartnerForUserId, mapProfileRow } from "@/lib/db";
+import {
+  ensureDbReady,
+  getPartnerForUserId,
+  mapProfileRow,
+  persistDb,
+  syncAllProfilePartnerAssignments,
+} from "@/lib/db";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -9,6 +15,14 @@ export async function GET() {
   const partner = getPartnerForUserId(db, userId);
   if (!partner) {
     return NextResponse.json({ error: "Partner access required" }, { status: 403 });
+  }
+
+  const unassigned = db
+    .prepare("SELECT COUNT(*) as cnt FROM profiles WHERE assigned_partner_id IS NULL")
+    .get() as { cnt: number };
+  if (Number(unassigned.cnt) > 0) {
+    const changed = syncAllProfilePartnerAssignments(db);
+    if (changed > 0) await persistDb();
   }
 
   const rows = db

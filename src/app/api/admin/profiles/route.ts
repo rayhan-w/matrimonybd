@@ -16,6 +16,7 @@ export async function PATCH(request: Request) {
     nid_verified?: boolean;
     face_verified?: boolean;
     phone_verified?: boolean;
+    nid_number?: string;
     nid_status?: "pending" | "approved" | "rejected";
     review_note?: string;
     is_featured?: boolean;
@@ -84,10 +85,13 @@ export async function PATCH(request: Request) {
 
   if (
     typeof body.nid_verified === "boolean" ||
+    body.nid_number !== undefined ||
     body.nid_status !== undefined ||
     body.review_note !== undefined ||
     typeof body.phone_verified === "boolean"
   ) {
+    const cleanNidNum =
+      body.nid_number !== undefined ? body.nid_number.replace(/\D/g, "") || null : null;
     const nextNidStatus =
       body.nid_status ||
       (typeof body.nid_verified === "boolean"
@@ -96,17 +100,20 @@ export async function PATCH(request: Request) {
           : "rejected"
         : null);
     db.prepare(
-      `INSERT INTO verifications (user_id, nid_status, review_note, phone_otp_verified)
-       VALUES (?, COALESCE(?, 'none'), ?, COALESCE(?, 0))
+      `INSERT INTO verifications (user_id, nid_number, nid_status, review_note, phone_otp_verified)
+       VALUES (?, ?, COALESCE(?, 'none'), ?, COALESCE(?, 0))
        ON CONFLICT(user_id) DO UPDATE SET
+         nid_number = COALESCE(?, nid_number),
          nid_status = COALESCE(?, nid_status),
          review_note = COALESCE(?, review_note),
          phone_otp_verified = COALESCE(?, phone_otp_verified)`
     ).run(
       target.user_id,
+      cleanNidNum,
       nextNidStatus,
       body.review_note ?? null,
       typeof body.phone_verified === "boolean" ? (body.phone_verified ? 1 : 0) : null,
+      cleanNidNum,
       nextNidStatus,
       body.review_note ?? null,
       typeof body.phone_verified === "boolean" ? (body.phone_verified ? 1 : 0) : null

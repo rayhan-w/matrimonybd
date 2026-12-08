@@ -140,6 +140,8 @@ export interface MessageItem {
   sender_user_id: number;
   receiver_user_id: number;
   body: string;
+  is_read?: boolean;
+  read_at?: string | null;
   created_at: string;
 }
 

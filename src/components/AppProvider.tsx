@@ -12,6 +12,7 @@ interface AppContextValue {
   user: UserPublic | null;
   myProfile: ProfileRecord | null;
   impersonatingAdmin: { id: number; email: string } | null;
+  unreadMessages: number;
   authLoading: boolean;
   settings: SiteSettings;
   refreshSession: () => Promise<void>;
@@ -29,6 +30,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [impersonatingAdmin, setImpersonatingAdmin] = useState<{ id: number; email: string } | null>(
     null
   );
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [authLoading, setAuthLoading] = useState(true);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
@@ -47,6 +49,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           data: {
             user: UserPublic | null;
             profile: ProfileRecord | null;
+            unreadMessages?: number;
             impersonatingAdmin?: { id: number; email: string } | null;
           } | null
         ) => {
@@ -54,6 +57,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (data) {
             setUser(data.user);
             setMyProfile(data.profile);
+            setUnreadMessages(Number(data.unreadMessages ?? 0));
             setImpersonatingAdmin(data.impersonatingAdmin || null);
           }
         }
@@ -119,10 +123,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const data = (await res.json()) as {
           user: UserPublic | null;
           profile: ProfileRecord | null;
+          unreadMessages?: number;
           impersonatingAdmin?: { id: number; email: string } | null;
         };
         setUser(data.user);
         setMyProfile(data.profile);
+        setUnreadMessages(Number(data.unreadMessages ?? 0));
         setImpersonatingAdmin(data.impersonatingAdmin || null);
       }
     } catch {
@@ -158,6 +164,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setMyProfile(null);
+    setUnreadMessages(0);
     setImpersonatingAdmin(null);
   }, []);
 
@@ -172,6 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         user,
         myProfile,
         impersonatingAdmin,
+        unreadMessages,
         authLoading,
         settings,
         refreshSession,

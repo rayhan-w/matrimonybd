@@ -2,12 +2,23 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Heart, Menu, ShieldCheck, Sparkles, User, X, LogOut, Coins } from "lucide-react";
+import { Heart, Menu, MessageCircle, ShieldCheck, Sparkles, User, X, LogOut, Coins } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "./AppProvider";
 
 export function Navbar() {
-  const { lang, setLang, t, user, myProfile, impersonatingAdmin, exitImpersonation, settings, logout } = useApp();
+  const {
+    lang,
+    setLang,
+    t,
+    user,
+    myProfile,
+    impersonatingAdmin,
+    unreadMessages,
+    exitImpersonation,
+    settings,
+    logout,
+  } = useApp();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -94,6 +105,37 @@ export function Navbar() {
               </Link>
             );
           })}
+          {user && user.role === "user" && (
+            <>
+              <Link
+                href="/profile"
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                  pathname.startsWith("/profile") && !pathname.startsWith("/profiles")
+                    ? "bg-pink-50 text-[#FF4D8D]"
+                    : "text-[#4A3B4D] hover:text-[#FF4D8D] hover:bg-pink-50/50"
+                }`}
+              >
+                <User className="w-4 h-4" />
+                {lang === "bn" ? "আমার প্রোফাইল" : "My Profile"}
+              </Link>
+              <Link
+                href="/messages"
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 relative ${
+                  pathname.startsWith("/messages")
+                    ? "bg-pink-50 text-[#FF4D8D]"
+                    : "text-[#4A3B4D] hover:text-[#FF4D8D] hover:bg-pink-50/50"
+                }`}
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{lang === "bn" ? "মেসেজ" : "Messages"}</span>
+                {unreadMessages > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#FF4D8D] text-white text-[10px] font-bold leading-none">
+                    {unreadMessages}
+                  </span>
+                )}
+              </Link>
+            </>
+          )}
           {user && (
             <Link
               href={
@@ -177,7 +219,14 @@ export function Navbar() {
                     ? "/admin"
                     : user.role === "partner"
                       ? "/partner"
-                      : "/dashboard"
+                      : "/profile"
+                }
+                title={
+                  user.role === "user"
+                    ? lang === "bn"
+                      ? "আমার প্রোফাইল"
+                      : "My Profile"
+                    : undefined
                 }
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1F1622] text-white text-xs font-semibold hover:bg-[#352639] transition-colors"
               >
@@ -248,6 +297,37 @@ export function Navbar() {
           ))}
           {user ? (
             <>
+              {user.role === "user" && (
+                <>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    className={`block px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
+                      pathname === "/profile"
+                        ? "bg-pink-50 text-[#FF4D8D]"
+                        : "text-[#1F1622] hover:bg-pink-50/50"
+                    }`}
+                  >
+                    {lang === "bn" ? "আমার প্রোফাইল (দেখুন ও এডিট)" : "My Profile (View & Edit)"}
+                  </Link>
+                  <Link
+                    href="/messages"
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold ${
+                      pathname === "/messages"
+                        ? "bg-pink-50 text-[#FF4D8D]"
+                        : "text-[#1F1622] hover:bg-pink-50/50"
+                    }`}
+                  >
+                    <span>{lang === "bn" ? "মেসেজ" : "Messages"}</span>
+                    {unreadMessages > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#FF4D8D] text-white text-xs font-bold">
+                        {unreadMessages}
+                      </span>
+                    )}
+                  </Link>
+                </>
+              )}
               <Link
                 href={
                   user.role === "admin"

@@ -169,8 +169,8 @@ function ProfileDetailContent() {
         setChatText("");
         setActionMsg(
           lang === "bn"
-            ? "মেসেজ পাঠানো হয়েছে! ড্যাশবোর্ডের মেসেজ ট্যাবে চ্যাট দেখুন।"
-            : "Message sent! View full thread in your Dashboard Messages tab."
+            ? "মেসেজ পাঠানো হয়েছে! সম্পূর্ণ চ্যাট দেখতে মেসেজ পেজে যান।"
+            : "Message sent! Open Messages to continue the full conversation."
         );
       }
     } finally {
@@ -296,7 +296,22 @@ function ProfileDetailContent() {
           </p>
 
           {/* Action Buttons */}
-          {!isOwn && (
+          {isOwn ? (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white brand-gradient shadow-md shadow-pink-500/20"
+              >
+                {lang === "bn" ? "আমার প্রোফাইল ও এডিট" : "My Profile & Edit"}
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-pink-200 bg-white text-[#1F1622]"
+              >
+                {t.nav.dashboard}
+              </Link>
+            </div>
+          ) : (
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {profile.interest_status === "accepted" ? (
                 <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-100 text-emerald-800 text-sm font-bold">
@@ -538,6 +553,12 @@ function ProfileDetailContent() {
                     >
                       {t.profileDetail.sendMessage}
                     </button>
+                    <Link
+                      href={`/messages?peer=${profile.user_id}`}
+                      className="block w-full text-center py-2.5 rounded-xl text-xs font-bold bg-[#1F1622] text-white hover:opacity-90"
+                    >
+                      {lang === "bn" ? "পূর্ণ চ্যাট খুলুন" : "Open Full Chat"}
+                    </Link>
                   </form>
                 )}
               </div>

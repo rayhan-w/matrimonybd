@@ -28,6 +28,10 @@ export async function GET() {
     .prepare("SELECT * FROM verifications WHERE user_id = ?")
     .get(userId);
 
+  const unreadRow = db
+    .prepare("SELECT COUNT(*) as cnt FROM messages WHERE receiver_user_id = ? AND is_read = 0")
+    .get(userId) as { cnt: number };
+
   const impersonatorId = await getImpersonatorAdminId();
   let impersonatingAdmin: { id: number; email: string } | null = null;
   if (impersonatorId && impersonatorId !== userId && isAdminUser(db, impersonatorId)) {
@@ -43,6 +47,7 @@ export async function GET() {
       ? enrichProfileForViewer(db, mapProfileRow(profileRow), userId)
       : null,
     verification: verificationRow ?? null,
+    unreadMessages: Number(unreadRow.cnt),
     impersonatingAdmin,
   });
 }
